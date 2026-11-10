@@ -11,6 +11,10 @@ MEMBER1 = "İbrahim Can Tamursoylu · x1nboots"
 MEMBER2 = "[Name Surname] · [GitHub username] (to be added)"
 DATE = "10.11.2026"
 AUTHORS = "Team 24 (İ. C. Tamursoylu)"
+# Verified author e-mails per member (lower-case). Commits are attributed by e-mail, never by display name.
+# Member 2 is attributed only after their identity is confirmed; leave the set empty until then.
+MEMBER1_EMAILS = {"xinboots@pm.me"}
+MEMBER2_EMAILS = set()
 
 CSS = """
 body { font-family: 'Liberation Sans', Arial, sans-serif; font-size: 10.5pt; line-height: 1.3; }

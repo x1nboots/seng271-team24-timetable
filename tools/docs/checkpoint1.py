@@ -9,19 +9,82 @@ def pushed_paths():
     return set(out.splitlines()) if out else set()
 
 def git_evidence():
-    log = git("log", "--all", "--date=format:%d.%m.%Y", "--pretty=format:%h|%ad|%an|%s")
-    commits = [l.split("|", 3) for l in log.splitlines() if l.strip()]
-    by_author = {}
-    for h, d, a, m in commits:
-        by_author[a] = by_author.get(a, 0) + 1
-    tags = git("tag", "--list").splitlines()
+    """Commits grouped by normalized author e-mail and attributed to verified members only."""
+    log = git("log", "--all", "--date=format:%d.%m.%Y", "--pretty=format:%h|%ad|%an|%ae|%s")
+    commits = [l.split("|", 4) for l in log.splitlines() if l.strip()]
+    by_email = {}          # email -> {"count": n, "names": {display names seen}}
+    for h, d, name, email, m in commits:
+        e = email.strip().lower()
+        rec = by_email.setdefault(e, {"count": 0, "names": set()})
+        rec["count"] += 1
+        rec["names"].add(name.strip())
+    def member_stats(emails):
+        count = sum(r["count"] for e, r in by_email.items() if e in emails)
+        names = sorted(n for e, r in by_email.items() if e in emails for n in r["names"])
+        return count, names
+    m1_count, m1_names = member_stats({e.lower() for e in MEMBER1_EMAILS})
+    m2_count, m2_names = member_stats({e.lower() for e in MEMBER2_EMAILS})
+    known = {e.lower() for e in MEMBER1_EMAILS | MEMBER2_EMAILS}
+    unknown = {e: r for e, r in by_email.items() if e not in known}
     first = commits[-1][1] if commits else "–"
-    return commits, by_author, tags, first
+    return {"commits": commits, "m1_count": m1_count, "m1_names": m1_names,
+            "m2_count": m2_count, "m2_names": m2_names, "unknown": unknown, "first": first}
 
-def code_v1_line(tags):
-    if "code-v1" in tags:
-        return f"Tag code-v1 · commit {git('rev-parse', '--short', 'code-v1')}"
-    return "Tag code-v1 · commit [pending: the tag has not been created yet; regenerate this report after tagging]"
+def member_of(email):
+    e = email.strip().lower()
+    if e in {x.lower() for x in MEMBER1_EMAILS}:
+        return "member 1"
+    if e in {x.lower() for x in MEMBER2_EMAILS}:
+        return "member 2"
+    return "unverified author"
+
+def run_quiet(cmd, timeout=20):
+    """Runs a read-only command; returns stdout or None when it fails, times out or is unavailable."""
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+def tag_evidence(tag="code-v1"):
+    """Three separate checks: local tag (resolved to its commit), tag on origin, GitHub Release (via gh)."""
+    ev = {"local": False, "kind": None, "commit": None, "commit_full": None,
+          "remote": None, "remote_commit": None, "release": None, "release_url": None, "release_date": None}
+    if git("tag", "--list", tag) == tag:
+        ev["local"] = True
+        ev["kind"] = git("cat-file", "-t", tag)          # "tag" = annotated, "commit" = lightweight
+        ev["commit"] = git("rev-parse", "--short", tag + "^{commit}")
+        ev["commit_full"] = git("rev-parse", tag + "^{commit}")
+    out = run_quiet(["git", "ls-remote", "--tags", "origin", "refs/tags/" + tag, "refs/tags/" + tag + "^{}"])
+    if out is None:
+        ev["remote"] = None                                # could not be checked (offline / no remote)
+    else:
+        refs = dict(reversed(l.split("\t")) for l in out.splitlines() if "\t" in l)
+        peeled = refs.get("refs/tags/" + tag + "^{}") or refs.get("refs/tags/" + tag)
+        ev["remote"] = "refs/tags/" + tag in refs
+        ev["remote_commit"] = peeled[:7] if peeled else None
+    rel = run_quiet(["gh", "release", "view", tag, "--json", "tagName,url,publishedAt,isDraft"])
+    if rel is None:
+        ev["release"] = None                               # unverified: gh missing, not authenticated, offline or no release
+    else:
+        import json
+        try:
+            data = json.loads(rel)
+            ev["release"] = (data.get("tagName") == tag and not data.get("isDraft"))
+            ev["release_url"] = data.get("url")
+            ev["release_date"] = (data.get("publishedAt") or "")[:10]
+        except ValueError:
+            ev["release"] = None
+    return ev
+
+def code_v1_line(tv):
+    if not tv["local"]:
+        return "Tag code-v1 · commit [pending: the tag has not been created yet; regenerate this report after tagging]"
+    kind = "annotated tag" if tv["kind"] == "tag" else "lightweight tag"
+    parts = [f"Tag code-v1 ({kind}) → commit {tv['commit']}"]
+    parts.append("on origin: " + {True: "yes", False: "no", None: "not checked"}[tv["remote"]])
+    parts.append("GitHub Release: " + {True: "verified", False: "not found", None: "not verified"}[tv["release"]])
+    return " · ".join(parts)
 
 def consistency_rows():
     rel = {
@@ -51,16 +114,19 @@ def consistency_rows():
     return rows
 
 def checkpoint1(console_output):
-    commits, by_author, tags, first = git_evidence()
+    ev = git_evidence()
+    commits, first = ev["commits"], ev["first"]
+    tv = tag_evidence("code-v1")
     pushed = pushed_paths()
+    remote_ok = tv["local"] and tv["remote"] is True and (tv["remote_commit"] is None or tv["remote_commit"] == tv["commit"][:7])
     def tick(path_or_cond, text):
         ok = path_or_cond if isinstance(path_or_cond, bool) else (path_or_cond in pushed)
         return Raw(("☑ " if ok else "☐ ") + esc(text))
     B = ["<h1>Checkpoint 1 Report</h1>", "<h2>Team information</h2>"]
     B.append(table(["Field", "Value"], [("Team number", TEAM), ("Member 1", MEMBER1), ("Member 2", MEMBER2), ("Repository", REPO),
-                                        ("Code v1", code_v1_line(tags)), ("Documents shown", "SRS v2, SDD v2"), ("Date", DATE)], cls="cover", widths=["24%", "76%"]))
+                                        ("Code v1", code_v1_line(tv)), ("Documents shown", "SRS v2, SDD v2"), ("Date", DATE)], cls="cover", widths=["24%", "76%"]))
     B.append("<h2>1. Submission Checklist</h2>")
-    B.append(p("An item is ticked only when the file is present in the pushed branch origin/main at the time this report was generated (checked with git ls-tree). Items that are not ticked must be completed and the report regenerated with python3 tools/docs/build_docs.py before the checkpoint."))
+    B.append(p("An item is ticked only when it was verified at the time this report was generated: files by their presence in the pushed branch origin/main (git ls-tree), the tag by git tag and git ls-remote, the GitHub Release by the gh command, and member commits by the verified author e-mail of each member (not by display name). Items that are not ticked must be completed and the report regenerated with python3 tools/docs/build_docs.py before the checkpoint."))
     B.append(bullets([
         tick("docs/requirements/SRS-v2.pdf", "SRS v2 committed as docs/requirements/SRS-v2.pdf"),
         tick("docs/design/SDD-v2.pdf", "SDD v2 committed as docs/design/SDD-v2.pdf"),
@@ -70,8 +136,12 @@ def checkpoint1(console_output):
         tick("src/Scheduler.java", "Class diagram and Java classes are consistent (Section 2)"),
         tick("src/Main.java", "The application compiles and runs, and the main menu is displayed (Section 3)"),
         tick("README.md" in pushed and "src/Main.java" in pushed, "README.md explains how to compile and run the application"),
-        tick("code-v1" in tags, "Tag code-v1 exists and its release note is published (release note text: tools/release-notes/code-v1.md)"),
-        tick(len(by_author) >= 2, "Both members have commits in the repository history"),
+        tick(tv["local"], "Tag code-v1 exists locally" + (f" and points to commit {tv['commit']}" if tv["local"] else "")),
+        tick(remote_ok, "Tag code-v1 is present on origin (GitHub)" + ("" if tv["remote"] is not None else " – could not be checked when this report was generated")),
+        tick(tv["release"] is True, "Code v1 GitHub Release is published (verified with gh release view; release note text: tools/release-notes/code-v1.md)"
+             + (" – not verified when this report was generated" if tv["release"] is None else "")),
+        tick(ev["m1_count"] > 0, "Member 1 has commits in the repository history"),
+        tick(bool(MEMBER2_EMAILS) and ev["m2_count"] > 0, "Both members have commits in the repository history" + ("" if MEMBER2_EMAILS else " – member 2 not yet identified")),
     ]))
     B.append("<h2>2. Design–Code Consistency Matrix</h2>")
     B.append(p("All 20 classes of the SDD v2 class diagram exist in src/ with the same names, attribute types and visibilities, and method signatures (checked automatically with tools/diagrams/check_consistency.py, result CONSISTENT). As allowed for Code v1, the method bodies of DataLoader (file reading), the Scheduler search, the nine ConstraintChecker checks and the file-writing methods of ReportWriter are declared but not yet implemented; they return a neutral value and are marked 'planned for Code v2/v3/v5/v6' in the code."))
@@ -101,14 +171,41 @@ def checkpoint1(console_output):
            ("When is a session left unassigned?", "Immediately as NO ROOM when no suitable room exists; as CONSTRAINT when a fixed-time check fails or every slot × room pair was rejected.", "§6.1")]
     B.append(table(["Question", "One-line answer", "Details in SDD v2"], one, widths=["26%", "60%", "14%"]))
     B.append("<h2>6. GitHub Evidence</h2>")
-    authors = " / ".join(f"{a}: {n}" for a, n in by_author.items()) or "–"
+    def names_note(names):
+        return f" (author name{'s' if len(names) > 1 else ''} in history: {', '.join(names)})" if names else ""
+    m1 = f"{ev['m1_count']} – {MEMBER1}" + names_note(ev["m1_names"])
+    if MEMBER2_EMAILS:
+        m2 = f"{ev['m2_count']} – {MEMBER2}" + names_note(ev["m2_names"])
+    else:
+        m2 = "none – member 2 not yet identified; commits are attributed only to a verified author e-mail"
+    other = ", ".join(f"{', '.join(sorted(r['names']))}: {r['count']}" for e, r in ev["unknown"].items()) or "none"
+    if tv["local"]:
+        kind = "annotated tag" if tv["kind"] == "tag" else "lightweight tag"
+        tag_local = f"code-v1 ({kind}) → commit {tv['commit']} ({tv['commit_full']})"
+    else:
+        tag_local = "none yet (code-v1 pending)"
+    tag_remote = {True: "yes" + (f", pointing to commit {tv['remote_commit']}" if tv["remote_commit"] else ""),
+                  False: "no – tag not pushed yet", None: "not checked (git ls-remote failed, e.g. offline)"}[tv["remote"]]
+    if tv["release"] is True:
+        release = f"verified with gh release view: {tv['release_url']} (published {tv['release_date']})"
+    elif tv["release"] is False:
+        release = "no release found for tag code-v1"
+    else:
+        release = "not verified (gh release view did not succeed when this report was generated; a tag or release-note file alone is not taken as proof of publication)"
     B.append(table(["Item", "Value"], [("Total commits", str(len(commits))),
-                                      ("Commits by member 1 / member 2", authors + ("  (member 2 has no commits yet)" if len(by_author) < 2 else "")),
-                                      ("Tags created", ", ".join(tags) if tags else "none yet (code-v1 pending)"),
+                                      ("Commits by member 1", m1),
+                                      ("Commits by member 2", m2),
+                                      ("Commits by other / unverified authors", other),
+                                      ("Tag code-v1 (local)", tag_local),
+                                      ("Tag code-v1 on origin", tag_remote),
+                                      ("Code v1 GitHub Release", release),
                                       ("Date of first commit", first)], cls="cover", widths=["30%", "70%"]))
-    B.append(p("Key commits (all commits in the repository at the time of generation; the Checkpoint 1 work of this report was prepared locally and is committed by the team):"))
-    key = [(d, a, m, "–") for h, d, a, m in commits[:10]] or [("–", "–", "–", "–")]
-    B.append(table(["Date", "Author", "Commit message", "What changed"], key, widths=["12%", "14%", "40%", "34%"]))
+    B.append(p("Commits are grouped by the author's e-mail address, so different display names of the same account count as one contributor. Key commits (all commits in the repository at the time of generation):"))
+    def changed(h):
+        stat = git("show", "--shortstat", "--pretty=format:", h).strip().splitlines()
+        return stat[-1].strip() if stat else "–"
+    key = [(d, f"{a} ({member_of(e)})", m, changed(h)) for h, d, a, e, m in commits[:10]] or [("–", "–", "–", "–")]
+    B.append(table(["Date", "Author", "Commit message", "What changed"], key, widths=["12%", "18%", "40%", "30%"]))
     B.append("<h2>7. Team Contributions</h2>")
     B.append(table(["Member", "Main contributions so far", "Parts they can explain best"], [
         (MEMBER1, "Repository setup; SRS v1/v2 and SDD v1/v2 (with AI assistance, see declaration); Java skeleton Code v1 (20 classes), sample data files, README; class diagram and flowchart; this report.", "Requirements and file formats (SRS §3, §5), class structure, scheduling algorithm (SDD §6), ConsoleMenu and domain classes."),
@@ -127,5 +224,5 @@ def checkpoint1(console_output):
         "Diagram and code can drift apart during Code v2–v4. Plan: run tools/diagrams/check_consistency.py before every tag and update the diagram source in the same commit.",
         "AI-assisted drafting must stay within the instructor's guidelines and both members must be able to explain every artefact. Plan: declare the use in every document; each member rehearses the explanation of classes, requirements and the algorithm before the checkpoint.",
     ]))
-    B.append(ai_declaration("Drafting this report from the SRS v2, SDD v2 and the Java code; reading the Git log and tags with git commands to fill Section 6; capturing the console output of Section 3 from an actual run."))
+    B.append(ai_declaration("Drafting this report from the SRS v2, SDD v2 and the Java code; reading the Git log, tags and remote with git commands and the GitHub Release with gh to fill Section 6; capturing the console output of Section 3 from an actual run."))
     return page("Checkpoint 1 Report - Team 24", "\n".join(B))

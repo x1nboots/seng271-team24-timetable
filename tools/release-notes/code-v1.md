@@ -1,6 +1,6 @@
 # Code v1 — Java project skeleton and main menu
 
-**Team:** Team 24 · **Tag:** `code-v1` · **Commit:** [short hash of the tagged commit — fill in after tagging] · **Date:** [DD.MM.YYYY of the tag]
+**Team:** Team 24 · **Tag:** `code-v1` · **Commit:** 296fb80 · **Date:** 10.11.2026
 
 ## Implemented in this version
 | Requirement / constraint | What works now | Menu option / screen |
@@ -33,7 +33,7 @@ All other options print which code version implements them. Input files are not 
 ## Contributions
 | Member | Work in this version | Number of commits |
 | --- | --- | --- |
-| İbrahim Can Tamursoylu (x1nboots) | Project structure, all 20 classes, sample data files, README, diagram and document generator scripts (with AI assistance, declared in the documents) | [fill in from `git shortlog -s`] |
+| İbrahim Can Tamursoylu (x1nboots) | Project structure, all 20 classes, sample data files, README, diagram and document generator scripts (with AI assistance, declared in the documents) | 2 (author e-mail xinboots@pm.me; shown as "x in boots" and "x1nboots" in the history) |
 | [Member 2 name] | [to be completed] | [fill in] |
 
 ## Plan for the next version

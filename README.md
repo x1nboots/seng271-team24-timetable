@@ -64,7 +64,7 @@ Generated files are saved in `output/`: weekly timetables per year group, the un
 ## Versions
 | Version | Tag | Date | Summary |
 | --- | --- | --- | --- |
-| Code v1 | code-v1 | [not tagged yet] | Project skeleton and main menu |
+| Code v1 | code-v1 | 296fb80 | Project skeleton and main menu |
 
 ## Known Limitations
 - Code v1 is a skeleton: the menu runs and all 20 classes of the SDD v2 class diagram exist, but input files are not read yet and no scheduling is performed; the sample files in `data/` encode the dataset of assignment Section 4 in the team's proposed formats (SRS Section 5).
