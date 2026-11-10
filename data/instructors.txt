@@ -1,0 +1,8 @@
+# instructors.txt - one instructor per line, fields separated by |
+# id | name | unavailable periods | preferred periods
+# A period is "Day HH:00-HH:00"; several periods are separated by ";"; "-" means none.
+I01 | Dr. Kaya   | -                                   | -
+I02 | Dr. Demir  | Mon 09:00-12:00                     | -
+I03 | Dr. Yildiz | Mon 09:00-17:00; Fri 09:00-17:00    | -
+I04 | Dr. Sahin  | Fri 09:00-17:00                     | -
+I05 | Dr. Aksoy  | -                                   | Mon 09:00-12:00; Tue 09:00-12:00; Wed 09:00-12:00; Thu 09:00-12:00; Fri 09:00-12:00

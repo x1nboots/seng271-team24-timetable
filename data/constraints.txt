@@ -1,0 +1,10 @@
+# constraints.txt - one special request per line, fields separated by |
+# session | request type | mandatory or preferred | detail
+# session = course code plus -T (theory block) or -L (laboratory block)
+# request type = FIXED_TIME (detail: Day HH:00-HH:00), SPECIFIC_ROOM (detail: room id),
+#                INSTRUCTOR_UNAVAILABLE_DAY (detail: Day), LAB_BEFORE_THEORY (detail: -)
+SENG301-T | FIXED_TIME    | mandatory | Wed 13:00-16:00
+SENG305-T | FIXED_TIME    | mandatory | Fri 09:00-12:00
+SENG401-L | SPECIFIC_ROOM | mandatory | B202
+SENG203-L | LAB_BEFORE_THEORY | preferred | -
+SENG499-T | FIXED_TIME    | mandatory | Mon 09:00-12:00
