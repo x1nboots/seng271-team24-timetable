@@ -1,0 +1,8 @@
+SENG999-T | FIXED_TIME | mandatory | Mon 09:00-12:00
+SENG101-T | FIXED_TIME | maybe | Mon 09:00-12:00
+SENG101-T | WHATEVER | mandatory | -
+SENG101-L | SPECIFIC_ROOM | mandatory | Z999
+SENG101-T | FIXED_TIME | mandatory | Mon 09:00-11:00
+SENG101-T | FIXED_TIME | mandatory | Sat 09:00-12:00
+SENG101-L | LAB_BEFORE_THEORY | preferred | -
+SENG101-T | FIXED_TIME | mandatory | Tue 09:00-12:00

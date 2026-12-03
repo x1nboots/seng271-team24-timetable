@@ -1,0 +1,9 @@
+code,title,year,instructorId,theoryHours,labHours,students,roomType
+SENG101,Valid course,1,I01,3,2,40,Laboratory
+SENG102,Non-numeric hours,1,I01,three,0,40,Classroom
+SENG103,Year out of range,5,I01,3,0,40,Classroom
+SENG104,Unknown instructor,1,I99,3,0,40,Classroom
+SENG105,Too few fields,1,I01,3
+SENG106,No hours at all,1,I01,0,0,40,Classroom
+SENG107,Unknown room type,1,I01,3,0,40,Garden
+SENG101,Duplicate code,1,I01,3,0,40,Classroom

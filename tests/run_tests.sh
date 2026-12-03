@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Checkpoint 2 test scenarios (assignment Section 9, Test Results template TC-01 ... TC-14).
+# Compiles the program, runs it with piped menu input on a test data folder and checks the
+# console output for the expected lines. Run from the repository root:  bash tests/run_tests.sh
+# The console output of every scenario is kept in out/test-output/<test id>.txt.
+cd "$(dirname "$0")/.." || exit 1
+javac -d out src/*.java || { echo "COMPILE FAILED"; exit 1; }
+mkdir -p out/test-output
+pass=0; fail=0
+
+# run <data folder> <menu input>  -> prints the console output
+run() { printf '%b' "$2" | java -cp out Main "$1" 2>&1; }
+
+# check <id> <scenario> <output file> <expected> <regex...>
+# every regex must match a line of the output; a regex starting with '!' must NOT match any line
+check() {
+  local id="$1" scenario="$2" file="$3" expected="$4"; shift 4
+  local ok=1 why=""
+  for re in "$@"; do
+    if [[ "$re" == !* ]]; then
+      grep -q -E -- "${re:1}" "$file" && { ok=0; why="unexpected: ${re:1}"; }
+    else
+      grep -q -E -- "$re" "$file" || { ok=0; why="missing: $re"; }
+    fi
+  done
+  if [[ $ok == 1 ]]; then pass=$((pass+1)); status="PASS"; else fail=$((fail+1)); status="FAIL ($why)"; fi
+  printf '%-6s %-48s %-70s %s\n' "$id" "$scenario" "$expected" "$status"
+}
+
+printf '%-6s %-48s %-70s %s\n' "ID" "Scenario" "Expected result" "Status"
+printf '%-6s %-48s %-70s %s\n' "----" "--------" "---------------" "------"
+
+# TC-01 successful automatic assignment (all sessions placed)
+f=out/test-output/TC-01.txt; run tests/data/success '1\n2\n4\n0\n' > $f
+check TC-01 "Successful automatic assignment" $f "4 sessions scheduled, 0 unscheduled, consecutive hours" \
+  'Scheduled: 4 \| Unscheduled: 0' '\[OK\]   SENG101-T Mon 09:00-12:00 A101$' '\[OK\]   SENG201-T Mon 12:00-15:00 A101' \
+  '\[OK\]   SENG101-L Mon 12:00-14:00 B201' '\[OK\]   SENG201-L Mon 09:00-11:00 B201' '!\[FAIL\]'
+
+# TC-02 instructor conflict HC-01
+f=out/test-output/TC-02.txt; run tests/data/instructor-conflict '1\n2\n0\n' > $f
+check TC-02 "Instructor scheduling conflict (HC-01)" $f "2nd fixed session rejected with HC-01; free session moved to 12:00" \
+  '\[OK\]   SENG101-T Mon 09:00-12:00 A101    \(fixed by request\)' \
+  '\[FAIL\] SENG201-T Fixed time Mon 09:00-12:00 violates HC-01 Instructor conflict: I01 already teaches SENG101-T on Mon 09:00-12:00' \
+  '\[OK\]   SENG301-T Mon 12:00-15:00 A101    \(after 6 rejected attempts\)' 'Scheduled: 2 \| Unscheduled: 1'
+
+# TC-03 room conflict HC-02
+f=out/test-output/TC-03.txt; run tests/data/room-conflict '1\n2\n0\n' > $f
+check TC-03 "Classroom scheduling conflict (HC-02)" $f "2nd fixed session rejected with HC-02; free session moved to 12:00" \
+  '\[FAIL\] SENG201-T Fixed time Mon 09:00-12:00 violates HC-02 Room conflict: A101 is used by SENG101-T on Mon 09:00-12:00' \
+  '\[OK\]   SENG301-T Mon 12:00-15:00 A101    \(after 3 rejected attempts\)' 'Scheduled: 2 \| Unscheduled: 1'
+
+# TC-04 year-group conflict HC-03
+f=out/test-output/TC-04.txt; run tests/data/year-group-conflict '1\n2\n3\n2\n0\n' > $f
+check TC-04 "Year-group scheduling conflict (HC-03)" $f "2nd fixed session rejected with HC-03; year-2 grid has no overlap" \
+  '\[FAIL\] SENG203-T Fixed time Mon 09:00-12:00 violates HC-03 Year-group conflict: Year 2 already has SENG201-T on Mon 09:00-12:00' \
+  '\[OK\]   SENG205-T Mon 12:00-15:00 A10[12]    \(after 6 rejected attempts\)' 'Scheduled: 2 \| Unscheduled: 1'
+
+# TC-05 insufficient capacity HC-05 (sample data: SENG101-L 70 and SENG201-L 55 students, largest laboratory 50)
+f=out/test-output/TC-05.txt; run data '1\n2\n5\n0\n' > $f
+check TC-05 "Insufficient classroom capacity (HC-05)" $f "SENG101-L / SENG201-L reported as NO ROOM with HC-05 reason" \
+  '\[FAIL\] SENG101-L HC-05: no laboratory with capacity >= 70' '\[FAIL\] SENG201-L HC-05: no laboratory with capacity >= 55' \
+  'SENG101-L  1      2     70        NO ROOM      HC-05: no laboratory with capacity >= 70' 'can be solved with a classroom request'
+
+# TC-06 wrong room type HC-06
+f=out/test-output/TC-06.txt; run tests/data/room-type '1\n2\n5\n0\n' > $f
+check TC-06 "Incorrect room type (HC-06)" $f "no laboratory -> NO ROOM; lab forced into classroom -> CONSTRAINT HC-06" \
+  '\[FAIL\] SENG101-L HC-06: no laboratory exists in the rooms file' \
+  '\[FAIL\] SENG201-L No valid time slot and room: all 35 slot/room combinations rejected, most often by HC-06 Room type \(35x\), e.g. A101 is a CLASSROOM, session requires LABORATORY' \
+  '\[OK\]   SENG101-T Mon 09:00-12:00 A101$' 'NO ROOM' 'CONSTRAINT'
+
+# TC-07 instructor unavailable HC-07 (instructors file, INSTRUCTOR_UNAVAILABLE_DAY request, fixed time in unavailable period)
+f=out/test-output/TC-07.txt; run tests/data/instructor-unavailable '1\n2\n0\n' > $f
+check TC-07 "Unavailable instructor (HC-07)" $f "sessions skip unavailable hours; fixed time in unavailable period fails" \
+  '\[FAIL\] SENG301-T Fixed time Mon 13:00-16:00 violates HC-07 Instructor availability: Dr. Kaya \(I01\) is unavailable on Mon 09:00-17:00' \
+  '\[OK\]   SENG101-T Tue 12:00-15:00 A101    \(after 9 rejected attempts\)' \
+  '\[OK\]   SENG201-T Tue 09:00-12:00 A101    \(after 6 rejected attempts\)' '!SENG201-T Mon'
+
+# TC-08 mandatory fixed-time request HC-08 (sample data)
+f=out/test-output/TC-08.txt; run data '1\n2\n3\n3\n0\n' > $f
+check TC-08 "Fixed-time course requirement (HC-08)" $f "SENG301-T at Wed 13:00-16:00; SENG305-T not moved, reported as CONSTRAINT" \
+  '\[OK\]   SENG301-T Wed 13:00-16:00 A101    \(fixed by request\)' \
+  '\[FAIL\] SENG305-T Fixed time Fri 09:00-12:00 violates HC-07 Instructor availability: Dr. Sahin \(I04\) is unavailable on Fri 09:00-17:00' \
+  '!SENG305-T (Mon|Tue|Wed|Thu|Fri) [0-9]{2}:00-[0-9]{2}:00 A10' '\| 13:00-14:00 \|.*\| SENG301-T A101 \|'
+
+# TC-09 alternative room / time slot (FR-15)
+f=out/test-output/TC-09.txt; run tests/data/alternative-room '1\n2\n0\n' > $f
+check TC-09 "Alternative room or time slot selected (FR-15)" $f "A101 busy at Mon 09:00 -> SENG201-T takes A102 after 1 rejected attempt" \
+  '\[OK\]   SENG201-T Mon 09:00-12:00 A102    \(after 1 rejected attempts\)' 'Scheduled: 2 \| Unscheduled: 0'
+
+# TC-10 unscheduled session report (sample data, Screen 5)
+f=out/test-output/TC-10.txt; run data '1\n2\n5\n3\n1\n0\n' > $f
+check TC-10 "Unscheduled course session report (FR-16, FR-21, FR-28)" $f "Screen 5 lists NO ROOM and CONSTRAINT sessions with year, hours, students, reason" \
+  '=== UNSCHEDULED SESSIONS ===' 'SENG305-T  3      3     40        CONSTRAINT   Fixed time Fri 09:00-12:00 violates HC-07' \
+  'SENG201-L  2      2     55        NO ROOM      HC-05: no laboratory with capacity >= 55' \
+  '-> Session\(s\) 2, 3 can be solved with a classroom request' '-> Session\(s\) 1 must be resolved by the coordinator' \
+  'Not scheduled for Year 1: SENG101-L \(2 h\) -> see option 5' '!Exception'
+
+# TC-12 invalid input data (FR-02, FR-07, NFR-01) - faulty records are skipped with a warning, valid ones are used
+f=out/test-output/TC-12.txt; run tests/data/invalid-input '1\n2\n0\n' > $f
+check TC-12 "Invalid input data (FR-02, FR-07, NFR-01)" $f "faulty records skipped with file/line/value warnings; program continues and schedules" \
+  '1 courses loaded' '3 instructors loaded' '1 rooms loaded' '2 requests loaded \(1 mandatory, 1 preferred\)' \
+  'courses.csv, line 3: invalid value "three" for theory hours -> record skipped' \
+  'courses.csv, line 4: year 5 is not between 1 and 4 -> record skipped' \
+  'courses.csv, line 5: instructor "I99" not found -> record skipped' \
+  'courses.csv, line 6: expected 8 fields, found 5 -> record skipped' \
+  'courses.csv, line 7: theory and laboratory hours must be >= 0 and not both 0 -> record skipped' \
+  'courses.csv, line 8: invalid room type "Garden" -> record skipped' \
+  'courses.csv, line 9: duplicate course code "SENG101" -> record skipped' \
+  'instructors.txt, line 3: invalid period "Sun 09:00-10:00" -> period ignored' \
+  'instructors.txt, line 4: duplicate instructor id "I01" -> record skipped' \
+  'instructors.txt, line 5: expected 4 fields, found 3 -> record skipped' \
+  'instructors.txt, line 6: invalid period "Mon 08:00-10:00" -> period ignored' \
+  'rooms.csv, line 3: invalid room type "Hall" -> record skipped' \
+  'rooms.csv, line 4: invalid value "abc" for capacity -> record skipped' \
+  'rooms.csv, line 5: capacity must be greater than 0 -> record skipped' \
+  'rooms.csv, line 6: duplicate room id "A101" -> record skipped' \
+  'constraints.txt, line 1: course "SENG999" not found -> request ignored' \
+  'constraints.txt, line 2: third field must be mandatory or preferred, found "maybe" -> request ignored' \
+  'constraints.txt, line 3: unknown request type "WHATEVER" -> request ignored' \
+  'constraints.txt, line 4: room "Z999" not found -> request ignored' \
+  'constraints.txt, line 5: period is 2 h but the block has 3 h -> request ignored' \
+  'constraints.txt, line 6: invalid period "Sat 09:00-12:00" -> request ignored' \
+  'Data loaded with 21 warnings\.' '\[OK\]   SENG101-T Tue 09:00-12:00 A101    \(fixed by request\)' \
+  '\[FAIL\] SENG101-L HC-06: no laboratory exists in the rooms file' '!Exception'
+
+# TC-12b missing file (FR-06) and missing folder
+f=out/test-output/TC-12b.txt; { run tests/data/missing-file '1\n2\n0\n'; run tests/data/does-not-exist '1\n0\n'; } > $f
+check TC-12b "Missing input file (FR-06)" $f "'File not found' message, data not loaded, option 2 refused, no crash" \
+  'File not found: tests/data/missing-file/rooms.csv' 'Input data not loaded' 'No input data loaded. Please use option 1 first.' \
+  'File not found: tests/data/does-not-exist/courses.csv' 'Goodbye.' '!Exception'
+
+# TC-14 multiple simultaneous constraints: the sample data (all nine constraints active at once); also consecutive multi-hour blocks
+f=out/test-output/TC-14.txt; run data '1\n2\n3\n1\n3\n2\n3\n4\n0\n' > $f
+check TC-14 "Sample dataset: multiple constraints, consecutive blocks" $f "7 scheduled / 3 unscheduled; 3-hour block fills 3 consecutive grid rows; nothing after 17:00" \
+  'Scheduled: 7 \| Unscheduled: 3' '\| 09:00-10:00 \| SENG101-T A101 \|' '\| 10:00-11:00 \| SENG101-T A101 \|' '\| 11:00-12:00 \| SENG101-T A101 \|' \
+  '\[OK\]   SENG203-L Mon 15:00-17:00 B202' '\[OK\]   SENG401-T Mon 09:00-11:00 A102$' \
+  '\[OK\]   SENG401-L Mon 11:00-13:00 B202    \(after 2 rejected attempts\)    \(special request: must use B202\)' '!-18:00' '!Exception'
+
+# TC-13 room availability HC-09 (team scenario)
+f=out/test-output/TC-13.txt; run tests/data/room-availability '1\n2\n0\n' > $f
+check TC-13 "Room unavailable (HC-09)" $f "fixed time in unavailable period fails; free session skips the unavailable hours" \
+  '\[FAIL\] SENG101-L Fixed time Fri 13:00-15:00 violates HC-09 Room availability: B201 is unavailable on Fri 13:00-17:00' \
+  '\[OK\]   SENG201-L Mon 12:00-14:00 B201    \(after 3 rejected attempts\)'
+
+echo
+echo "Total: $((pass+fail))  Passed: $pass  Failed: $fail  (outputs in out/test-output/)"
+[[ $fail == 0 ]]

@@ -2,8 +2,8 @@ import java.util.Scanner;
 
 /**
  * Main menu of the application (Screen 1). Shows the options, reads the user's
- * choice and calls the responsible class. In Code v1 the menu runs; the options
- * that need loaded data explain which code version will implement them.
+ * choice and calls the responsible class. Options 1-5 are implemented (Code v4);
+ * options 6-8 explain which code version will implement them.
  */
 public class ConsoleMenu {
 
@@ -13,9 +13,15 @@ public class ConsoleMenu {
     private final Scheduler scheduler;
     private final ConstraintChecker checker;
     private final ReportWriter reportWriter;
+    private final String dataFolder;     // folder with the four input files, normally "data"
     private Timetable timetable;
 
     public ConsoleMenu() {
+        this("data");
+    }
+
+    public ConsoleMenu(String dataFolder) {
+        this.dataFolder = dataFolder;
         this.scanner = new Scanner(System.in);
         this.dataStore = new DataStore();
         this.dataLoader = new DataLoader();
@@ -100,27 +106,41 @@ public class ConsoleMenu {
         return true;
     }
 
-    /** Option 1 (Screen 2): FR-01 to FR-08. Full file reading is planned for Code v2. */
+    /** Option 1 (Screen 2): FR-01 to FR-08, FR-27. Reads the four files and shows warnings and a summary. */
     private void loadData() {
         System.out.println("\n=== LOAD INPUT DATA ===");
-        boolean ok = dataLoader.loadAll(dataStore, "data");
+        boolean ok = dataLoader.loadAll(dataStore, dataFolder);
+        int mandatory = 0;
+        int preferred = 0;
+        for (SpecialRequest r : dataStore.getRequests()) {
+            if (r.isMandatory()) {
+                mandatory++;
+            } else {
+                preferred++;
+            }
+        }
+        System.out.println("Reading " + dataFolder + "/courses.csv ........ " + dataStore.getCourses().size() + " courses loaded");
+        System.out.println("Reading " + dataFolder + "/instructors.txt .... " + dataStore.getInstructors().size() + " instructors loaded");
+        System.out.println("Reading " + dataFolder + "/rooms.csv .......... " + dataStore.getRooms().size() + " rooms loaded");
+        System.out.println("Reading " + dataFolder + "/constraints.txt .... " + dataStore.getRequests().size()
+                + " requests loaded (" + mandatory + " mandatory, " + preferred + " preferred)");
         if (!dataLoader.getWarnings().isEmpty()) {
-            System.out.println("WARNINGS:");
+            System.out.println("\nWARNINGS:");
             for (String warning : dataLoader.getWarnings()) {
                 System.out.println("  " + warning);
             }
         }
+        System.out.println();
         if (ok) {
-            System.out.println("Data loaded with " + dataLoader.getWarnings().size() + " warnings: "
-                    + dataStore.getCourses().size() + " courses, " + dataStore.getInstructors().size()
-                    + " instructors, " + dataStore.getRooms().size() + " rooms, "
-                    + dataStore.getRequests().size() + " requests.");
+            System.out.println("Data loaded with " + dataLoader.getWarnings().size() + " warnings.");
+            timetable = null;           // a timetable built from the old data is no longer valid
         } else {
-            System.out.println("Input data not loaded. (File processing is planned for Code v2.)");
+            System.out.println("Input data not loaded: a file is missing (see above). Fix the files in "
+                    + dataFolder + "/ and use option 1 again.");
         }
     }
 
-    /** Option 2 (Screen 3): FR-13 to FR-18. The search itself is planned for Code v3/v4. */
+    /** Option 2 (Screen 3): FR-12 to FR-18, FR-28 to FR-31. Replaces any previous timetable. */
     private void generateTimetable() {
         System.out.println("\n=== AUTOMATIC TIMETABLE GENERATION ===");
         if (!requireData()) {
@@ -129,8 +149,11 @@ public class ConsoleMenu {
         timetable = scheduler.generate(dataStore);
         int scheduled = timetable.getScheduledSessions().size();
         int unscheduled = timetable.getUnscheduledSessions().size();
+        System.out.println();
+        System.out.println("--------------------------------------------------");
         System.out.println("SUMMARY Total sessions: " + (scheduled + unscheduled) + " | Scheduled: " + scheduled
                 + " | Unscheduled: " + unscheduled + " | Warnings: " + timetable.getWarnings().size());
+        System.out.println("--------------------------------------------------");
     }
 
     /** Option 3 (Screen 4): FR-23. */
@@ -169,7 +192,7 @@ public class ConsoleMenu {
     private void modifyOrRemoveAssignment() {
         System.out.println("\n=== MODIFY AN ASSIGNMENT ===");
         if (requireTimetable()) {
-            System.out.println("Not available in Code v1 (planned for Code v5).");
+            System.out.println("Not available in Code v4 (planned for Code v5).");
         }
     }
 
@@ -177,7 +200,7 @@ public class ConsoleMenu {
     private void generateClassroomRequest() {
         System.out.println("\n=== CLASSROOM REQUEST ===");
         if (requireTimetable()) {
-            System.out.println("Not available in Code v1 (planned for Code v6).");
+            System.out.println("Not available in Code v4 (planned for Code v6).");
         }
     }
 
@@ -185,7 +208,7 @@ public class ConsoleMenu {
     private void saveTimetable() {
         System.out.println("\n=== SAVE TIMETABLE ===");
         if (requireTimetable()) {
-            System.out.println("Not available in Code v1 (planned for Code v6).");
+            System.out.println("Not available in Code v4 (planned for Code v6).");
         }
     }
 

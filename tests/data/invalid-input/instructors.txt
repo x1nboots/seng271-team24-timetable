@@ -1,0 +1,6 @@
+# id | name | unavailable periods | preferred periods
+I01 | Dr. Valid | - | -
+I02 | Dr. BadDay | Sun 09:00-10:00; Mon 09:00-12:00 | -
+I01 | Dr. Duplicate | - | -
+I03 | Dr. TooFewFields | -
+I04 | Dr. EarlyBird | Mon 08:00-10:00 | -

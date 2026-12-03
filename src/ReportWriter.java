@@ -1,10 +1,11 @@
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Produces the outputs (Sections 3.10 and 3.11): the weekly grid of a year group (Screen 4),
  * session lists, the unscheduled report (Screen 5) and the classroom request e-mail draft
  * (Screen 7), on screen and as files in output/.
- * Code v1 implements the screen views; file writing is planned for Code v6.
+ * Code v4 implements the screen views; file writing is planned for Code v6.
  */
 public class ReportWriter {
 
@@ -66,13 +67,32 @@ public class ReportWriter {
         List<UnscheduledSession> list = timetable.getUnscheduledSessions();
         if (list.isEmpty()) {
             System.out.println("  (none)");
+            return;
         }
+        System.out.printf(" # %-10s %-6s %-5s %-8s  %-12s %s%n", "Session", "Year", "Hours", "Students", "Problem type", "Reason");
         int n = 1;
+        List<String> noRoom = new ArrayList<>();
+        List<String> constraint = new ArrayList<>();
         for (UnscheduledSession u : list) {
             Session s = u.getSession();
-            System.out.printf("%2d %-10s Year %d  %d h  %3d students  %-10s  %s%n", n++, s.getId(),
+            System.out.printf("%2d %-10s %-6d %-5d %-8d  %-12s %s%n", n, s.getId(),
                     s.getCourse().getYear(), s.getLength(), s.getCourse().getStudents(),
                     u.getProblemType().getLabel(), u.getReason());
+            if (u.getProblemType() == ProblemType.NO_ROOM) {
+                noRoom.add(String.valueOf(n));
+            } else {
+                constraint.add(String.valueOf(n));
+            }
+            n++;
+        }
+        System.out.println();
+        if (!noRoom.isEmpty()) {
+            System.out.println("-> Session(s) " + String.join(", ", noRoom)
+                    + " can be solved with a classroom request (option 7, planned for Code v6).");
+        }
+        if (!constraint.isEmpty()) {
+            System.out.println("-> Session(s) " + String.join(", ", constraint)
+                    + " must be resolved by the coordinator (change the request, the instructor's availability or the data).");
         }
     }
 
@@ -125,7 +145,7 @@ public class ReportWriter {
 
     private void printSessionLine(Session s) {
         Course c = s.getCourse();
-        System.out.printf("  %-10s %-34s %-12s %-18s %s%n", s.getId(), c.getTitle(), c.getInstructorId(),
+        System.out.printf("  %-10s %-37s %-6s %-16s %s%n", s.getId(), c.getTitle(), c.getInstructorId(),
                 s.getAssignedSlot(), s.getAssignedRoom().getId());
     }
 }

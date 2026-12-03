@@ -1,0 +1,2 @@
+SENG101-T | FIXED_TIME | mandatory | Mon 09:00-12:00
+SENG201-T | FIXED_TIME | mandatory | Mon 09:00-12:00

@@ -1,0 +1,2 @@
+SENG201 | INSTRUCTOR_UNAVAILABLE_DAY | mandatory | Mon
+SENG301-T | FIXED_TIME | mandatory | Mon 13:00-16:00

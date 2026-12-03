@@ -1,0 +1,3 @@
+code,title,year,instructorId,theoryHours,labHours,students,roomType
+SENG101,Introduction to Programming,1,I01,3,2,40,Laboratory
+SENG201,Object-Oriented Programming,2,I02,3,2,30,Laboratory

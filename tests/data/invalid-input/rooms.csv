@@ -1,0 +1,6 @@
+id,type,capacity,unavailable
+A101,Classroom,80,
+A102,Hall,40,
+B201,Laboratory,abc,
+B202,Laboratory,-5,
+A101,Classroom,50,
