@@ -93,10 +93,11 @@ Compiles the program, runs the 14 Checkpoint 2 scenarios (TC-01 to TC-14 of the 
 ## Regenerating the documents
     python3 tools/diagrams/make_diagrams.py     # diagrams -> docs/design/*.png, *.drawio
     python3 tools/diagrams/check_consistency.py # diagram vs. src/ (must print CONSISTENT)
-    python3 tools/docs/build_docs.py            # PDFs (needs LibreOffice, poppler-utils, Pillow)
+    python3 tools/docs/build_docs.py            # SRS, SDD and Checkpoint 1 PDFs (needs LibreOffice, poppler-utils, Pillow)
+    python3 tools/docs/checkpoint2.py           # Checkpoint 2 PDF from docs/checkpoints/Checkpoint-2-Report.md
 
 ## Documents
 - SRS: docs/requirements/SRS-v1.pdf, SRS-v2.pdf
 - SDD: docs/design/SDD-v1.pdf, SDD-v2.pdf (diagram sources: class-diagram-v2.drawio, scheduling-flowchart-v2.drawio)
-- Checkpoint reports: docs/checkpoints/Checkpoint-1-Report.pdf, docs/checkpoints/Checkpoint-2-Report.md (with Checkpoint-2-Demo-Notes.md)
+- Checkpoint reports: docs/checkpoints/Checkpoint-1-Report.pdf, docs/checkpoints/Checkpoint-2-Report.pdf (source: Checkpoint-2-Report.md, with Checkpoint-2-Demo-Notes.md)
 - Test results: docs/testing/Test-Results.pdf (from Code v6)
