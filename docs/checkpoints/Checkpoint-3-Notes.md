@@ -73,11 +73,11 @@ Environment: OpenJDK 21.0.13, Ubuntu 24.04 (Wayland desktop, Swing through XWayl
 | Classroom request email generation (Screen 7) | Done (Code v6), both interfaces, saved to `output/classroom_request_<COURSE>.txt`; TC-11, TC-19 |
 | Save timetable to file (option 8) | Done (Code v6): six files; TC-20 |
 | Handling of common input errors | Done (Code v4); TC-12, TC-15, TC-18 |
-| Manual testing, `docs/testing/Test-Results.pdf` | Done: 21 scenarios, defect log (BUG-01, BUG-02), sample outputs, AI declaration. The commit hash in Section 1 is "[to be filled in]" until the code is committed; regenerate with `python3 tools/docs/testresults.py` after committing if the hash should appear. |
+| Manual testing, `docs/testing/Test-Results.pdf` | Done: 21 scenarios, defect log (BUG-01, BUG-02), sample outputs, AI declaration. Section 1 names the code commit 9db3aaf. |
 | Project report: `SRS-final.pdf`, `SDD-final.pdf` | Done (version "Final", 16.12.2026). If the instructor publishes a Checkpoint 3 report template, that report is still to be written. |
 | README | Done (launch commands for both interfaces, menu, outputs, versions, testing, limitations) |
 | Sample outputs committed in `output/` | Files generated from `data/` (`timetable_year1-4.txt`, `timetable_all.txt`, `unscheduled_sessions.txt`, `classroom_request_SENG201.txt`); `.gitignore` updated so that they can be committed |
-| GitHub version history: tags `code-v5`, `code-v6`, `final`, release notes | **Open, manual:** commit the Code v5 and v6 work as one commit (it was developed in one session, so no separate v5 state exists; the tags `code-v5` and `code-v6` will point to the same commit and both release notes say so), create the tags and releases with `tools/release-notes/code-v5.md`, `code-v6.md`, `final.md`; fill in the commit hashes and the contributions table |
+| GitHub version history: tags `code-v5`, `code-v6`, `final`, release notes | Code committed as 9db3aaf (16.12.2026) with both tags `code-v5` and `code-v6` on it (developed in one session, so no separate v5 state exists; both release notes say so); documents committed as 524721d; release notes in `tools/release-notes/`. **Open:** the `final` tag and release, after member 2's review. |
 | Member 2 | **Open:** name and GitHub user name are placeholders in README, cover pages, release notes; member 2's commits and review are pending |
 | Live demonstration | Order in §2; algorithm questions in `Checkpoint-2-Demo-Notes.md` and SDD Final §5, §6 |
 | GUI (optional) | Done: Swing, no external libraries, all nine options |

@@ -16,7 +16,7 @@ from common import *
 
 PDF_PATH = "docs/testing/Test-Results.pdf"
 DATE_TEST = DATE_V3
-CODE_VERSION = "Code v6 working tree of 16.12.2026 (tags code-v5, code-v6 and final not created yet; commit hash to be filled in after the commit)"
+CODE_VERSION = "Code v6, commit 9db3aaf of 16.12.2026 (tags code-v5 and code-v6 point to this commit; the final tag is created after the review by both members)"
 
 # (id, scenario, related ids, input data and steps, expected result)
 CASES = [
@@ -117,7 +117,7 @@ DEFECTS = [
     ("BUG-02", "TC-08 (first run while developing Code v5)",
      "The [WARN] line of a session was printed before its [OK] line in Screen 3, so the warning seemed to belong to the previous session.",
      "Scheduler.tryToPlace and placeFixedTimeSessions called the soft-constraint check before printing the result line.",
-     "Code v5 (commit: to be filled in after the commit): the soft-constraint check runs after the [OK] line in both methods; expected line order added to TC-08.", "Pass"),
+     "Code v5 (commit 9db3aaf): the soft-constraint check runs after the [OK] line in both methods; expected line order added to TC-08.", "Pass"),
 ]
 
 def run_tests():

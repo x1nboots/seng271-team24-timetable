@@ -1,6 +1,6 @@
 # Code v6 — Classroom request e-mail, file output, manual testing
 
-**Team:** Team 24 · **Tag:** `code-v6` · **Commit:** [fill in after committing] · **Date:** 16.12.2026
+**Team:** Team 24 · **Tag:** `code-v6` · **Commit:** `9db3aaf` (the same commit carries both tags) · **Date:** 16.12.2026
 
 > **History note (accurate):** the Code v5 and Code v6 work (soft constraints, manual modification, classroom request e-mail, file output and the Swing window) was developed in one working session on 16.12.2026, after the Code v4 commit of 03.12.2026, and committed as one commit. The tags `code-v5` and `code-v6` therefore point to the same commit; the two release notes describe which part of that commit belongs to which planned version. No earlier intermediate state existed in the repository.
 
@@ -34,7 +34,7 @@
 ## Contributions
 | Member | Work in this version | Number of commits |
 | --- | --- | --- |
-| İbrahim Can Tamursoylu (x1nboots) | Options 7 and 8 in both interfaces, ReportWriter file output, test scenarios TC-11/TC-20, Test-Results.pdf generator (with AI assistance, declared in docs/checkpoints/Checkpoint-3-Notes.md) | [fill in] |
+| İbrahim Can Tamursoylu (x1nboots) | Options 7 and 8 in both interfaces, ReportWriter file output, test scenarios TC-11/TC-20, Test-Results.pdf generator (with AI assistance, declared in docs/checkpoints/Checkpoint-3-Notes.md) | 3 (9db3aaf code, 524721d documents, one hash-fill commit; the same commits as Code v5) |
 | [Member 2 name] | [to be completed] | [fill in] |
 
 ## Plan for the next version
