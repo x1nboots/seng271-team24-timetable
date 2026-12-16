@@ -10,6 +10,7 @@ REPO = "https://github.com/x1nboots/seng271-team24-timetable"
 MEMBER1 = "İbrahim Can Tamursoylu · x1nboots"
 MEMBER2 = "[Name Surname] · [GitHub username] (to be added)"
 DATE = "10.11.2026"
+DATE_V3 = "16.12.2026"      # Final draft (GUI added)
 AUTHORS = "Team 24 (İ. C. Tamursoylu)"
 # Verified author e-mails per member (lower-case). Commits are attributed by e-mail, never by display name.
 # Member 2 is attributed only after their identity is confirmed; leave the set empty until then.
@@ -56,21 +57,22 @@ def bullets(items):
 def p(text):
     return f"<p>{text if isinstance(text, Raw) else esc(text)}</p>"
 
-def cover(doc_name, version, extra_rows=()):
+def cover(doc_name, version, extra_rows=(), date=DATE):
     rows = [("Project", PROJECT), ("Document", doc_name), ("Version", version)]
     rows += list(extra_rows)
-    rows += [("Date", DATE), ("Team number", TEAM), ("Member 1", MEMBER1), ("Member 2", MEMBER2), ("Repository", REPO)]
+    rows += [("Date", date), ("Team number", TEAM), ("Member 1", MEMBER1), ("Member 2", MEMBER2), ("Repository", REPO)]
     return "<h2>Cover</h2>" + table(["Field", "Value"], rows, cls="cover", widths=["28%", "72%"])
 
 def revision_history(rows):
     return "<h2>Revision History</h2>" + table(["Version", "Date", "Author(s)", "Summary of changes"], rows, widths=["10%", "12%", "18%", "60%"])
 
-def ai_declaration(used_for):
+def ai_declaration(used_for, extra_rows=()):
     rows = [("Claude Code (Anthropic, model Claude Fable 5.1), used by member 1 in VS Code", used_for,
              "Every sentence was compared with the assignment text and the templates; the Java code was compiled and run "
              "(javac -d out src/*.java, java -cp out Main); the class diagram was compared with src/ by the script "
              "tools/diagrams/check_consistency.py; the flowchart was checked against the 11 required elements. "
              "Member 2 review: pending (member 2 details not yet added).")]
+    rows += list(extra_rows)
     return "<h2>AI-Use Declaration</h2>" + table(["Tool", "Used for", "How we checked the result"], rows, widths=["24%", "36%", "40%"])
 
 def page(title, body):

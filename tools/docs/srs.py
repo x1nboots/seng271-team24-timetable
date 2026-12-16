@@ -1,12 +1,14 @@
-"""SRS v1 and v2 content (SRS Template). v2 = v1 plus the rows/columns marked below."""
+"""SRS v1, v2 and Final (v3) content (SRS Template). v2 = v1 plus the rows/columns marked below;
+v3 (Final) = v2 plus the graphical user interface (FR-36 to FR-38, Sections 1.2, 2.1, 2.3, 6, 8) and the
+soft-constraint texts as implemented in Code v5 (Section 4.2, 4.3). v1 and v2 must stay unchanged."""
 from common import *
 
 def fr_rows(v):
     R = []
-    def fr(i, group, v1_text, prio, src, screen, v2_text=None, added_in_v2=False):
-        if added_in_v2 and v == 1:
+    def fr(i, group, v1_text, prio, src, screen, v2_text=None, added_in_v2=False, since=1):
+        if (added_in_v2 and v == 1) or v < since:
             return
-        text = v2_text if (v == 2 and v2_text) else v1_text
+        text = v2_text if (v >= 2 and v2_text) else v1_text
         R.append((f"FR-{i:02d}", group, text, prio, src, screen))
     fr(1, "Data loading", "The system shall read the course and curriculum data from the CSV file data/courses.csv.", "Must", "§3.7", "Screen 2")
     fr(2, "Data loading", "The system shall handle a record with an invalid value without terminating.", "Must", "§3.7", "Screen 2",
@@ -48,14 +50,18 @@ def fr_rows(v):
     fr(33, "Classroom request", "The system shall suggest a preferred time for the request at which the year group and the instructor are both free.", "Should", "§3.10", "Screen 7", added_in_v2=True)
     fr(34, "Output", "The system shall save the list of unscheduled sessions with problem type and reason to the file output/unscheduled_sessions.txt.", "Should", "§3.11", "Screen 8", added_in_v2=True)
     fr(35, "Viewing and modification", "If a manual modification violates only a soft constraint, the system shall show the warning and ask the coordinator to confirm before applying the change.", "Must", "§3.9", "Screen 6", added_in_v2=True)
+    # ---- added in the Final version (v3): graphical user interface ----
+    fr(36, "User interface", "The system shall offer a graphical user interface (a Swing window started with java -cp out GuiMain) with the same nine options as the console menu; both interfaces shall use the same loading, scheduling, constraint-checking and reporting functions, and the console menu shall remain available.", "Should", "§4, §5 (GUI optional)", "GUI", since=3)
+    fr(37, "User interface", "In the graphical interface the system shall show the weekly timetable of a selected year group as a table of one-hour slots (rows) and working days (columns) and shall highlight scheduling conflicts in red: failed assignments in the generation log, unscheduled sessions in the lists, and any cell in which two sessions of the year group overlap.", "Should", "§3.9, §3.11", "GUI", since=3)
+    fr(38, "User interface", "The graphical interface shall ask for confirmation before an action that discards the current timetable (loading the files again, regenerating) and before exiting, and shall show the error messages of the console menu (no data loaded, no timetable yet, missing file) as dialogs.", "Should", "§3.7, §3.9", "GUI", since=3)
     return R
 
 def nfr_rows(v):
     R = [("NFR-01", "Reliability", "The system shall not terminate unexpectedly on invalid input; it shall show an understandable message instead."),
          ("NFR-02", "Usability", "The system shall reject an invalid menu choice with a message and show the menu again."),
          ("NFR-03", "Performance", "The system shall generate the timetable for the sample data of the assignment (6 courses, 10 sessions, 4 rooms) within 5 seconds on an ordinary laptop."),
-         ("NFR-04", "Maintainability", "Each Java class shall be in its own file in src/ with one clearly stated responsibility, and the application shall use only the Java 21 standard library.")]
-    if v == 2:
+         ("NFR-04", "Maintainability", "Each Java class shall be in its own file in src/ with one clearly stated responsibility, and the application shall use only the Java 21 standard library" + (" (Swing, part of the JDK, for the graphical interface)." if v >= 3 else "."))]
+    if v >= 2:
         R.append(("NFR-05", "Portability", "The application shall compile and run with the commands javac -d out src/*.java and java -cp out Main on Windows, Linux and macOS with JDK 21, without an IDE."))
     return R
 
@@ -76,6 +82,12 @@ SC = [
     ("SC-03", "Avoiding unnecessary gaps", "After an assignment or a manual change the system looks for free hours between two sessions of the same year group on the same day; a gap of two or more hours produces a warning.", "SC-03 Year <n> has a <k>-hour gap on <day> (<from>–<to>)"),
     ("SC-04", "Consecutive teaching hours", "Every block is placed in consecutive hours by construction, so this constraint is always satisfied; no extra grouping of related sessions is done.", "(never shown)"),
 ]
+SC_V3 = [
+    ("SC-01", "Theory before laboratory", "When both blocks of a course are placed, the laboratory block should start after the theory block ends (later in the week, or later on the same day). During the search a slot after the already placed theory block gets priority (+2 points in the slot order); after the placement a warning is shown if the laboratory block is still before the theory block. A LAB_BEFORE_THEORY request switches both off for that course.", "SC-01 Theory before laboratory: <course>-L (<day time>) is before <course>-T (<day time>)"),
+    ("SC-02", "Instructor preferences", "If an instructor has preferred periods, a slot inside a preferred period gets priority (+1 point); a preferred FIXED_TIME request gets the highest priority (+4). A slot outside is still accepted, with a warning.", "SC-02 Instructor preferences: <session> placed on <day time>; <instructor> prefers <periods> — or — SC-02 Preferred time: <session> placed on <day time>; the preferred request asked for <day time>"),
+    ("SC-03", "Avoiding unnecessary gaps", "At the end of the automatic generation and after every manual change the system looks at each year group and day for free hours between two sessions; a gap of two or more hours produces a warning. Before a manual change is applied, the warnings of the new position are shown so that the coordinator can confirm or cancel.", "SC-03 Avoiding gaps: Year <n> has a <k>-hour gap on <day> <from>-<to>"),
+    ("SC-04", "Consecutive teaching hours", "Every block is placed in consecutive hours by construction, so this constraint is always satisfied; no extra grouping of related sessions is done.", "(never shown)"),
+]
 REQUESTS = [
     ("Fixed time", "SENG301-T must be on Wednesday, 13:00–16:00", "Mandatory", "The session is placed at the requested time in the first phase of the algorithm. If a hard constraint is violated there, the session stays unassigned and is reported as a CONSTRAINT problem; it is never moved."),
     ("Specific room", "SENG401-L must use Laboratory B202", "Mandatory", "Only the requested room is tried for this session. If the room is never free or unsuitable, the session is reported as a CONSTRAINT problem."),
@@ -83,15 +95,19 @@ REQUESTS = [
     ("Laboratory before theory", "SENG203-L may precede SENG203-T", "Preferred", "The SC-01 check is switched off for this course, so no warning is shown if the laboratory comes first."),
     ("Preferred time", "SENG401-T preferably Monday 09:00–11:00", "Preferred", "The requested slot is tried first; if it is not valid, the normal search continues and a warning is shown."),
 ]
+REQUESTS_V3 = REQUESTS[:4] + [("Preferred time", "SENG401-T preferably Monday 09:00–11:00", "Preferred", "The requested slot is tried first (highest points in the slot order); if it is not valid, the normal search continues and the warning 'SC-02 Preferred time: …' is shown.")]
 
 def srs(v):
-    V = f"v{v}"
+    V = {1: "v1", 2: "v2", 3: "Final"}[v]
+    date = DATE_V3 if v == 3 else DATE
     hist = [("v1", DATE, AUTHORS, "Initial requirements from the project description")]
-    if v == 2:
+    if v >= 2:
         hist.append(("v2", DATE, AUTHORS, "Requirements revised while preparing SDD v1/v2 and Code v1: FR-02, FR-07, FR-14, FR-24 made testable; FR-27 to FR-35 and NFR-05 added; messages on violation and request handling added in Section 4; assumptions extended (Section 2.4)."))
+    if v == 3:
+        hist.append(("Final", DATE_V3, AUTHORS, "Graphical user interface (Swing) added as an optional feature next to the console menu: FR-36 to FR-38 added; Sections 1.2, 2.1, 2.3, 6 and NFR-04 updated. Section 4.2 and the 'Preferred time' row of 4.3 state the soft-constraint handling and warning texts as implemented in Code v5. All other requirements unchanged; all are implemented in Code v6 (status: SDD Final Section 9, tests: docs/testing/Test-Results.pdf)."))
     B = []
     B.append(f"<h1>Software Requirements Specification (SRS) — {V}</h1>")
-    B.append(cover("Software Requirements Specification", V))
+    B.append(cover("Software Requirements Specification", V, date=date))
     B.append(revision_history(hist))
     B.append("<h2>1. Introduction</h2><h3>1.1 Purpose</h3>")
     B.append(p("This document specifies what the Department Course Timetable Management System must do: the data it reads, the timetable it generates, the constraints it respects and the outputs it produces. It is written for the two team members who design, implement and test the system, and for the instructor who evaluates it at the checkpoints."))
@@ -103,13 +119,14 @@ def srs(v):
         "Handling special scheduling requests (fixed time, specific room, instructor unavailable day, laboratory before theory), mandatory or preferred.",
         "Viewing the timetable per year group, listing scheduled and unscheduled sessions, modifying and removing assignments with the same constraint checks.",
         "Generating a classroom request e-mail draft for sessions without a suitable room and saving it to a file.",
-        "Saving timetables and reports as text files in output/."]))
+        "Saving timetables and reports as text files in output/."]
+        + (["A simple graphical user interface (Java Swing) that offers the same options as the console menu and shows the weekly timetable as a table (optional feature of assignment §5; added in the Final version)."] if v >= 3 else [])))
     B.append("<p><b>Out of scope</b> (assignment Section 5, “Not Required”)</p>" + bullets([
         "Database integration, web application, network communication.",
         "Automatic e-mail sending (only a text draft is produced).",
         "Advanced optimization algorithms, external constraint-solving libraries; the timetable does not have to be optimal.",
         "Elective-course and student-level enrollment conflicts (assignment §3.1).",
-        "Graphical user interface (optional; the team builds a console interface).",
+        ] + (["Graphical user interface (optional; the team builds a console interface)."] if v < 3 else []) + [
         "Automated testing frameworks, CI/CD pipelines, advanced Git branching."]))
     B.append("<h3>1.3 Definitions</h3>")
     defs = [
@@ -123,7 +140,7 @@ def srs(v):
         ("Assignment", "The combination session + time slot + room recorded in the timetable."),
         ("Coordinator", "The Department Course Timetable Coordinator, the only user of the system."),
     ]
-    if v == 2:
+    if v >= 2:
         defs += [("NO ROOM problem", "An unscheduled session for which no room of the required type with enough capacity exists at all; the only problem type that leads to a classroom request (§3.10)."),
                  ("CONSTRAINT problem", "An unscheduled session that has a suitable room in principle but no valid combination because of other hard constraints (instructor, year group, availability, fixed time)."),
                  ("Fixed-time session", "A session with a mandatory FIXED_TIME request; it is placed first and never moved by the algorithm.")]
@@ -133,13 +150,17 @@ def srs(v):
         "SENG 271 Term Project Guide: Requirements, Design and Teamwork (22.10.2026).",
         "SENG 271 Deliverable Templates (SRS Template, SDD Template, Checkpoint 1 Report, Test Results, README Template, Code Version Notes)."]))
     B.append("<h2>2. Overall Description</h2><h3>2.1 Product Perspective</h3>")
-    B.append(p("The system is a stand-alone Java 21 console application without external libraries. It reads four input files from the data/ folder (courses.csv, instructors.txt, rooms.csv, constraints.txt), keeps all data in memory, generates the timetable and shows the results on the console. It writes weekly timetables, the unscheduled sessions report and classroom request e-mail drafts as text files into the output/ folder. There is no database and no network connection."))
+    B.append(p("The system is a stand-alone Java 21 " + ("application" if v >= 3 else "console application") + " without external libraries. It reads four input files from the data/ folder (courses.csv, instructors.txt, rooms.csv, constraints.txt), keeps all data in memory, generates the timetable and shows the results on the console"
+               + (" or, with the same classes, in a Swing window (GuiMain); the user chooses the interface when starting the program" if v >= 3 else "")
+               + ". It writes weekly timetables, the unscheduled sessions report and classroom request e-mail drafts as text files into the output/ folder. There is no database and no network connection."))
     B.append("<h3>2.2 User</h3>")
     B.append(table(["User", "Main goals", "Characteristics"], [("Department Course Timetable Coordinator",
         "Load the semester's data; obtain a valid weekly timetable for every year group quickly; see which sessions could not be placed and why; correct the timetable by hand; request extra rooms from the Student Affairs Office.",
         "Knows the courses, instructors and rooms of the department; is not a programmer; uses the program a few times per semester; needs clear messages rather than technical output.")]))
     B.append("<h3>2.3 Operating Environment</h3>")
-    B.append(p("Java 21 (OpenJDK 21 or newer), any operating system with a JDK (developed on Ubuntu 24.04, also expected to run on Windows and macOS). The program is started from a terminal in the repository root with javac -d out src/*.java followed by java -cp out Main, or from VS Code with the Java extension. Input files are expected in data/, output files are written to output/."))
+    B.append(p("Java 21 (OpenJDK 21 or newer), any operating system with a JDK (developed on Ubuntu 24.04, also expected to run on Windows and macOS). The program is started from a terminal in the repository root with javac -d out src/*.java followed by java -cp out Main"
+               + (" (console menu) or java -cp out GuiMain (Swing window; needs a desktop session)" if v >= 3 else "")
+               + ", or from VS Code with the Java extension. Input files are expected in data/, output files are written to output/."))
     B.append("<h3>2.4 Assumptions and Constraints</h3>")
     A = [
         "Working days are Monday–Friday, 09:00–17:00, in one-hour slots; 12:00–13:00 is a normal slot, not a lunch break (§3.3 lists it as a slot).",
@@ -152,7 +173,7 @@ def srs(v):
         "Preferred teaching times of instructors are soft (SC-02); unavailable times are hard (HC-07).",
         "The sample dataset of assignment Section 4 (6 courses, 5 instructors, 4 rooms) is used for development and testing. The assignment (§3.6) states that sample data will be provided separately and that file formats are subject to instructor approval; the formats of Section 5 are the team's proposal.",
     ]
-    if v == 2:
+    if v >= 2:
         A += ["Two blocks of the same course may be placed on the same day; a free hour between them counts as a gap for SC-03.",
               "The problem type of an unscheduled session is NO ROOM only when no room of the required type with enough capacity exists in the rooms file; in every other case it is CONSTRAINT.",
               "Mandatory special requests are never relaxed by the algorithm; the coordinator resolves conflicts manually (§3.6)."]
@@ -161,15 +182,15 @@ def srs(v):
     B.append(p("Priority: Must = required by the project description · Should = preference or optional feature. Source = section of the assignment; Screen = example screen in assignment Section 4."))
     B.append(table(["ID", "Group", "Requirement", "Priority", "Source", "Screen"], fr_rows(v), widths=["7%", "14%", "53%", "7%", "10%", "9%"]))
     B.append("<h2>4. Scheduling Constraints</h2><h3>4.1 Hard Constraints (must never be violated)</h3>")
-    if v == 2:
+    if v >= 2:
         B.append(table(["ID", "Constraint", "Rule in our own words", "Data needed to check it", "Message on violation (v2)"], HC, widths=["6%", "13%", "33%", "24%", "24%"]))
     else:
         B.append(table(["ID", "Constraint", "Rule in our own words", "Data needed to check it", "Message on violation (v2)"], [r[:4] + ("",) for r in HC], widths=["6%", "13%", "35%", "30%", "16%"]))
     B.append("<h3>4.2 Soft Constraints (preferences; a violation produces a warning)</h3>")
-    B.append(table(["ID", "Constraint", "How our system considers it", "Warning shown"], SC if v == 2 else [r[:3] + ("to be defined in v2",) for r in SC], widths=["6%", "16%", "48%", "30%"]))
+    B.append(table(["ID", "Constraint", "How our system considers it", "Warning shown"], SC_V3 if v >= 3 else (SC if v >= 2 else [r[:3] + ("to be defined in v2",) for r in SC]), widths=["6%", "16%", "48%", "30%"]))
     B.append("<h3>4.3 Special Scheduling Requests</h3>")
     B.append(p("Each request line names a course and, optionally, the block (-T or -L); a mandatory request is treated as a hard constraint, a preferred request as a soft constraint. When a mandatory request conflicts with a hard constraint, the session stays unassigned and is reported as a CONSTRAINT problem for the coordinator; the system never produces an invalid assignment and never silently moves a mandatory request (§3.6)."))
-    B.append(table(["Request type", "Example", "Mandatory or preferred", "How the system handles it"], REQUESTS if v == 2 else [r[:3] + ("to be refined in v2",) for r in REQUESTS[:4]], widths=["15%", "25%", "12%", "48%"]))
+    B.append(table(["Request type", "Example", "Mandatory or preferred", "How the system handles it"], REQUESTS_V3 if v >= 3 else (REQUESTS if v >= 2 else [r[:3] + ("to be refined in v2",) for r in REQUESTS[:4]]), widths=["15%", "25%", "12%", "48%"]))
     B.append("<h2>5. Input Data Requirements</h2>")
     B.append(p("All files are plain text (UTF-8). Lines starting with # and empty lines are ignored. CSV files have a header line; TXT files use the separator |. A period is written as Day HH:00-HH:00 with Day = Mon, Tue, Wed, Thu, Fri; several periods are separated by ;, and - means none. The team chose these formats; they are subject to instructor approval (§3.7)."))
     files = [
@@ -193,16 +214,28 @@ def srs(v):
     B.append(table(["Error", "Example", "System reaction"], errs, widths=["20%", "28%", "52%"]))
     B.append("<h2>6. Output Requirements</h2>")
     outs = [("Weekly timetable per year group", "Grid day × hour with session id and room; below it the session details: day, time, course code and title, instructor, room; then the unscheduled sessions of that year", "Yes", "output/timetable_year<N>.txt (FR-26)"),
-            ("All scheduled sessions", "Session id, course title, instructor, day and time, room, for every year group", "Yes", "output/timetable_all.txt" if v == 2 else "–"),
-            ("Unscheduled sessions", "Session, year, hours, students, problem type (NO ROOM / CONSTRAINT), reason", "Yes", "output/unscheduled_sessions.txt (FR-34)" if v == 2 else "–"),
-            ("Warnings", "Soft-constraint warnings (SC-xx, session, explanation) and input warnings (file, line, value)", "Yes", "included in the unscheduled report" if v == 2 else "–"),
+            ("All scheduled sessions", "Session id, course title, instructor, day and time, room, for every year group", "Yes", "output/timetable_all.txt" if v >= 2 else "–"),
+            ("Unscheduled sessions", "Session, year, hours, students, problem type (NO ROOM / CONSTRAINT), reason", "Yes", "output/unscheduled_sessions.txt (FR-34)" if v >= 2 else "–"),
+            ("Warnings", "Soft-constraint warnings (SC-xx, session, explanation) and input warnings (file, line, value)", "Yes", "included in the unscheduled report" if v >= 2 else "–"),
             ("Classroom request email draft", "Subject, course code and title, block type, number of students, required room type, preferred time, closing text", "Yes", "output/classroom_request_<COURSE>.txt, e.g. output/classroom_request_SENG201.txt (FR-25)")]
     B.append(table(["Output", "Content", "Shown on screen", "Saved to file"], outs, widths=["20%", "45%", "10%", "25%"]))
+    if v >= 3:
+        B.append(p("Graphical interface (FR-36 to FR-38): the same outputs are shown in the window. The load result (Screen 2), the generation log (Screen 3) and the soft-constraint warnings are shown as text produced by the same methods as on the console; the weekly timetable of a year group is a table with one row per hour and one column per day (occupied cells shaded, the unscheduled sessions of the year in red below it); scheduled and unscheduled sessions are tables; [FAIL] lines, unscheduled sessions and the violated constraints of a rejected manual change are shown in red. The e-mail draft is shown in a text area with a 'Save this email to a file' button; option 8 lists the written files. The files in output/ are identical for both interfaces because they are built by the same methods."))
     B.append("<h2>7. Non-Functional Requirements</h2>")
     B.append(table(["ID", "Category", "Requirement"], nfr_rows(v), widths=["9%", "16%", "75%"]))
     B.append("<h2>8. Changes from the Previous Version</h2>")
     if v == 1:
         B.append(p("Not applicable: this is the first version."))
+    elif v == 3:
+        ch = [("FR-36, FR-37, FR-38", "Added: graphical user interface (Swing window with the same options; weekly grid as a table; conflicts in red; confirmations and error dialogs), priority Should", "The assignment (§4, §5) allows an optional GUI; the team added a simple one on top of the console classes. Should, because the console interface already satisfies the mandatory requirements."),
+              ("Section 1.2", "Changed: the GUI moved from 'out of scope' to 'in scope'", "Same reason."),
+              ("Sections 2.1, 2.3", "Changed: start command of the GUI (java -cp out GuiMain), desktop session needed", "Both interfaces must be documented for the README and the demonstration."),
+              ("Section 6", "Added: how the outputs appear in the window", "Output requirements must cover both interfaces."),
+              ("NFR-04", "Changed: Swing named as part of the standard library", "No external library is used; the constraint stays true."),
+              ("Section 4.2", "Changed: how SC-01 to SC-03 are considered (points in the slot order, warning after the placement, gap check at the end of the generation and after manual changes) and the exact warning texts", "Code v5 implements the soft constraints; the v2 texts were drafts written before the implementation. The rules themselves are unchanged."),
+              ("Section 4.3, 'Preferred time'", "Changed: names the warning 'SC-02 Preferred time: …'", "Same reason."),
+              ("FR-01 – FR-35, NFR-01 – NFR-05, Sections 4.1, 5", "Unchanged; all requirements are implemented in Code v6", "The GUI does not change what the system does, only how the coordinator reaches it. Status per requirement: SDD Final Section 9; test results: docs/testing/Test-Results.pdf.")]
+        B.append(table(["ID or section", "Change (added / changed / removed)", "Reason for the change"], ch, widths=["14%", "44%", "42%"]))
     else:
         ch = [("FR-02", "Changed: 'handle a record with an invalid value without terminating' → skip the record and show file name, line number and invalid value", "The v1 sentence could not be tested (Guide §2.2); Screen 2 shows the expected message."),
               ("FR-07", "Changed: made testable (ignore the record, warning with file, line and unknown identifier)", "Same reason; needed to write TC-12."),
@@ -221,5 +254,8 @@ def srs(v):
               ("Section 2.4", "Added: four assumptions (same-day blocks, NO ROOM definition, mandatory requests, lunch slot)", "Open questions from Guide §3.3 answered while designing the algorithm."),
               ("Section 5", "Changed: constraints.txt now names the block (-T/-L) and the detail column; rooms.csv has an 'unavailable' column", "Needed to represent HC-08 and HC-09 and to apply a request to one block.")]
         B.append(table(["ID or section", "Change (added / changed / removed)", "Reason for the change"], ch, widths=["14%", "44%", "42%"]))
-    B.append(ai_declaration("Drafting the text of all sections from the assignment, the Guide and the SRS template; proposing the file formats of Section 5 and the message texts of Section 4; exporting the document to PDF."))
+    extra = [("Claude Code (Anthropic, model Claude Fable 5.1), used by member 1 in VS Code (Final, 16.12.2026)",
+              "Drafting FR-36 to FR-38, the GUI sentences of Sections 1.2, 2.1, 2.3, 6 and 8, and the Section 4.2 / 4.3 texts of the implemented soft constraints from the Java code of Code v5/v6.",
+              "Compared with the running program (console and java -cp out GuiMain) and with the test outputs of tests/run_tests.sh (TC-08, TC-13, TC-21 show the warning texts) in the session. Still pending before submission: review by both members (member 2 details not yet added).")] if v == 3 else []
+    B.append(ai_declaration("Drafting the text of all sections from the assignment, the Guide and the SRS template; proposing the file formats of Section 5 and the message texts of Section 4; exporting the document to PDF.", extra))
     return page(f"SRS {V} - Team 24", "\n".join(B))

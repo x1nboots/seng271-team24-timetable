@@ -4,7 +4,8 @@ Generates the SDD diagrams of Team 24 (SENG 271):
   - UML class diagram  (docs/design/class-diagram-vN.png + .drawio)
   - scheduling flowchart (docs/design/scheduling-flowchart-vN.png + .drawio)
 Only Pillow is needed. Run from the repository root:  python3 tools/diagrams/make_diagrams.py
-The class contents of v2 are written to match the Java code in src/ (Code v1).
+The class contents of v2 match the Java code of Code v1; v3 (SDD Final) adds the Swing GUI classes
+and the methods added since Code v1. Optional arguments select the versions to build, e.g. `3`.
 """
 import os, sys, html
 from PIL import Image, ImageDraw, ImageFont
@@ -198,6 +199,106 @@ def class_model(version):
         ("TimeSlot", "Day", "assoc", "1", ""), ("Room", "RoomType", "assoc", "1", ""),
         ("Session", "SessionType", "assoc", "1", ""), ("SpecialRequest", "RequestType", "assoc", "1", ""),
     ]
+    if version == 2:
+        return rows, C, edges
+
+    # ---- version 3 (SDD Final): v2 plus Code v5/v6 (soft constraints, manual modification, e-mail, files)
+    #      and the Swing GUI ----
+    C["Day"] = ("«enumeration»", C["Day"][1], C["Day"][2] + ["+ getFullName(): String"])
+    C["ConsoleMenu"] = (None, C["ConsoleMenu"][1] + ["- softChecker: SoftConstraintChecker", "- dataFolder: String"],
+                        C["ConsoleMenu"][2] + ["- readSlot(length: int): TimeSlot", "- readRoom(): Room"])
+    C["Scheduler"] = (None, ["- checker: ConstraintChecker", "- softChecker: SoftConstraintChecker"],
+                      [m.replace("- candidateSlots(session, store)", "- candidateSlots(session, store, timetable)") for m in C["Scheduler"][2]]
+                      + ["- slotPoints(slot, wish, theory, instructor): int", "- preferredTime(session, store): TimeSlot",
+                         "- theoryBlockToFollow(session, store, timetable): TimeSlot", "- checkGaps(timetable: Timetable): void",
+                         "+ suggestTime(session, store, timetable): TimeSlot"])
+    # the free-slot helpers of Code v1 were never called (ConstraintChecker lists the sessions itself) and were removed in the Final version
+    C["Timetable"] = (None, C["Timetable"][1], [m for m in C["Timetable"][2] if "Free(" not in m] + [
+        "+ findUnscheduled(sessionId: String): UnscheduledSession", "+ removeUnscheduled(session: Session): void",
+        "+ getNoRoomSessions(): List<UnscheduledSession>", "+ getAllSessions(): List<Session>", "+ setWarnings(warnings: List<String>): void"])
+    C["ReportWriter"] = (None, C["ReportWriter"][1], [
+        "+ printLoadSummary(store, warnings, folder, ok): void", "+ printGenerationSummary(timetable: Timetable): void",
+        "+ printTimetable(timetable: Timetable, year: int): void", "+ buildTimetable(timetable: Timetable, year: int): String",
+        "+ printAllScheduled(timetable: Timetable): void", "+ buildAllScheduled(timetable: Timetable): String",
+        "+ printUnscheduled(timetable: Timetable): void", "+ buildUnscheduled(timetable: Timetable): String",
+        "+ printWarnings(timetable: Timetable): void", "+ buildWarnings(timetable: Timetable): String",
+        "+ noRoomSummary(session: Session): String",
+        "+ buildClassroomRequestEmail(session: Session, suggestedTime: TimeSlot): String",
+        "+ classroomRequestPath(session: Session): String",
+        "+ writeTimetable(timetable, year: int, path: String): boolean",
+        "+ writeAllScheduled(timetable, path: String): boolean",
+        "+ writeUnscheduledReport(timetable, path: String): boolean",
+        "+ saveText(text: String, path: String): boolean", "+ saveAll(timetable: Timetable): List<String>"])
+    cls("SoftConstraintChecker", ["+ GAP_HOURS: int = 2"],
+        ["+ checkSession(session, store, timetable): List<String>",
+         "+ checkTheoryBeforeLab(session, store, timetable): String   {SC-01}",
+         "+ checkInstructorPreference(session, store): String   {SC-02}",
+         "+ checkPreferredTime(session, store): String   {SC-02}",
+         "+ checkGaps(timetable, year: int, day: Day): List<String>   {SC-03}",
+         "+ checkTimetable(timetable, store): List<String>",
+         "+ checkAllGaps(timetable: Timetable): List<String>",
+         "+ startsAfter(a: TimeSlot, b: TimeSlot): boolean"])
+    cls("AssignmentEditor",
+        ["- checker: ConstraintChecker", "- softChecker: SoftConstraintChecker", "- store: DataStore", "- timetable: Timetable"],
+        ["+ findSession(sessionId: String): Session", "+ checkMove(session, slot, room): List<String>",
+         "+ previewWarnings(session, slot, room): List<String>", "+ apply(session, slot, room): void",
+         "+ remove(session: Session, reason: String): void", "- detach(session: Session): int",
+         "- restore(session, oldSlot, oldRoom, index): void"])
+    cls("GuiMain", [], ["+ main(args: String[]): void"])
+    cls("MainWindow",
+        ["- dataStore: DataStore", "- dataLoader: DataLoader", "- checker: ConstraintChecker", "- softChecker: SoftConstraintChecker",
+         "- scheduler: Scheduler", "- reportWriter: ReportWriter", "- dataFolder: String", "- timetable: Timetable",
+         "- timetablePanel: TimetablePanel", "- modifyPanel: ModifyPanel", "- requestPanel: ClassroomRequestPanel",
+         "- confirmer: Predicate<String>", "- messenger: Consumer<String>"],
+        ["+ loadData(): void", "+ generateTimetable(): void", "+ viewTimetableByYear(): void",
+         "+ viewAllScheduled(): void", "+ viewUnscheduled(): void", "+ modifyOrRemoveAssignment(): void",
+         "+ generateClassroomRequest(): void", "+ saveTimetable(): void", "+ exit(): void",
+         "+ setDataFolder(folder: String): void", "+ setDialogHandlers(confirmer, messenger): void",
+         "- chooseDataFolder(): void", "- requireData(): boolean", "- requireTimetable(): boolean",
+         "+ showLog(pane: JTextPane, text: String, redMarkers: String...): void", "- updateStatus(): void"], "extends JFrame")
+    cls("ModifyPanel",
+        ["- sessionBox: JComboBox<String>", "- dayBox: JComboBox<Day>", "- hourBox: JComboBox<String>", "- roomBox: JComboBox<String>",
+         "- resultPane: JTextPane", "- editor: AssignmentEditor", "- timetable: Timetable", "- dataStore: DataStore",
+         "- confirm: Predicate<String>"],
+        ["+ showTimetable(timetable, store, checker, softChecker): void", "+ moveSelected(acceptWarnings: boolean): String",
+         "+ removeSelected(): String", "+ applyClicked(): void", "+ removeClicked(): void", "- show(text: String): String"],
+        "extends JPanel")
+    cls("ClassroomRequestPanel",
+        ["- sessionBox: JComboBox<String>", "- draftArea: JTextArea", "- noRoom: List<UnscheduledSession>", "- timetable: Timetable",
+         "- dataStore: DataStore", "- scheduler: Scheduler", "- reportWriter: ReportWriter"],
+        ["+ showTimetable(timetable, store, scheduler, reportWriter): boolean", "+ saveDraft(): String", "- refresh(): void"],
+        "extends JPanel")
+    cls("TimetablePanel",
+        ["- yearBox: JComboBox<Integer>", "- gridModel: TimetableTableModel", "- detailsModel: DefaultTableModel",
+         "- unscheduledArea: JTextArea", "- timetable: Timetable", "- dataStore: DataStore"],
+        ["+ showTimetable(timetable: Timetable, store: DataStore, year: int): void", "+ getSelectedYear(): int",
+         "+ getGridModel(): TimetableTableModel", "- refresh(): void"], "extends JPanel")
+    cls("TimetableTableModel", ["- timetable: Timetable", "- year: int"],
+        ["+ setTimetable(timetable: Timetable, year: int): void", "+ getRowCount(): int", "+ getColumnCount(): int",
+         "+ getColumnName(column: int): String", "+ getValueAt(row: int, column: int): Object",
+         "+ getSessionAt(row: int, column: int): Session", "+ isConflict(row: int, column: int): boolean"],
+        "extends AbstractTableModel")
+    cls("ConsoleCapture", [], ["+ capture(action: Runnable): String"])
+    rows = [["Main", "ConsoleMenu", "ReportWriter", "GuiMain", "MainWindow", "ModifyPanel", "ClassroomRequestPanel", "TimetablePanel", "TimetableTableModel", "ConsoleCapture"],
+            ["DataLoader", "DataStore", "Scheduler", "ConstraintChecker", "SoftConstraintChecker", "AssignmentEditor", "Timetable"],
+            rows[2], rows[3]]
+    edges += [
+        ("ConsoleMenu", "SoftConstraintChecker", "assoc", "1", ""), ("ConsoleMenu", "AssignmentEditor", "dep", "", "«creates»"),
+        ("Scheduler", "SoftConstraintChecker", "assoc", "1", ""),
+        ("AssignmentEditor", "ConstraintChecker", "assoc", "1", ""), ("AssignmentEditor", "SoftConstraintChecker", "assoc", "1", ""),
+        ("AssignmentEditor", "Timetable", "assoc", "1", ""),
+        ("SoftConstraintChecker", "Timetable", "dep", "", "«uses»"),
+        ("GuiMain", "MainWindow", "dep", "", "«creates»"),
+        ("MainWindow", "DataLoader", "assoc", "1", ""), ("MainWindow", "DataStore", "assoc", "1", ""),
+        ("MainWindow", "Scheduler", "assoc", "1", ""), ("MainWindow", "Timetable", "assoc", "0..1", ""),
+        ("MainWindow", "ReportWriter", "assoc", "1", ""), ("MainWindow", "TimetablePanel", "assoc", "1", ""),
+        ("MainWindow", "ModifyPanel", "assoc", "1", ""), ("MainWindow", "ClassroomRequestPanel", "assoc", "1", ""),
+        ("MainWindow", "ConsoleCapture", "dep", "", "«uses»"),
+        ("ModifyPanel", "AssignmentEditor", "assoc", "1", ""),
+        ("ClassroomRequestPanel", "Scheduler", "dep", "", "«uses»"), ("ClassroomRequestPanel", "ReportWriter", "dep", "", "«uses»"),
+        ("TimetablePanel", "TimetableTableModel", "assoc", "1", ""),
+        ("TimetableTableModel", "Timetable", "dep", "", "«reads»"),
+    ]
     return rows, C, edges
 
 # ----------------------------------------------------------------------------
@@ -238,7 +339,11 @@ def build_class_diagram(version):
         w = max([f_name.getlength(name)] + [f_body.getlength(t) for t in texts] + ([f_small.getlength(stereo)] if stereo else [])) + 2 * PAD
         h = HEAD + (24 if stereo else 0) + LINE * max(1, len(attrs)) + LINE * max(1, len(methods)) + 2 * 8
         boxes[name] = {"w": int(w), "h": int(h)}
-    y = MARGIN
+    # an edge between two non-adjacent classes of the first row is drawn as an arc above that row:
+    # leave room for it under the title
+    over_in_first_row = any(s in rows[0] and t in rows[0] and abs(rows[0].index(s) - rows[0].index(t)) > 1
+                            for s, t, *_ in edges)
+    y = MARGIN + (110 if over_in_first_row else 0)
     row_widths = []
     for row in rows:
         rw = sum(boxes[n]["w"] for n in row) + COLGAP * (len(row) - 1)
@@ -358,7 +463,7 @@ def build_class_diagram(version):
     for name, (stereo, attrs, methods) in C.items():
         b = boxes[name]
         ids[name] = f"c{cid}"
-        val = html.escape(name) if not stereo else f"&lt;&lt;enumeration&gt;&gt;&lt;br&gt;{html.escape(name)}"
+        val = html.escape(name) if not stereo else f"{html.escape(stereo.strip('«»'))}&lt;br&gt;{html.escape(name)}"
         cells.append(f'<mxCell id="c{cid}" value="{val}" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize={40 if stereo else 26};horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="{b["x"]*S:.0f}" y="{b["y"]*S:.0f}" width="{b["w"]*S:.0f}" height="{(26 + 20*(len(attrs)+len(methods)) + 8)}" as="geometry"/></mxCell>')
         parent = f"c{cid}"; cid += 1
         for t in attrs:
@@ -405,9 +510,11 @@ def flow_model(version):
     node("n2b", "proc", "Order the remaining sessions: longest blocks first,\nthen largest number of students (Scheduler.sortSessions)", X, ys[6], 700, 110)
     node("n3", "proc", "3. Select the next unscheduled session", X, ys[7], 600, 90)
     node("d2", "dec", "Session\nselected?", X, ys[8], 300, 130)
-    node("n11", "proc", "11. Complete timetable generation:\nshow summary (scheduled / unscheduled / warnings),\nreturn the Timetable to the menu", XL, ys[8], 620, 130)
+    node("n11", "proc", "11. Complete timetable generation:\n" + ("check gaps per year group and day (SC-03, checkGaps),\n" if version >= 3 else "")
+         + "show summary (scheduled / unscheduled / warnings),\nreturn the Timetable to the menu", XL, ys[8], 700 if version >= 3 else 620, 150 if version >= 3 else 130)
     node("end", "term", "End", XL, ys[9], 160, 70)
-    node("n4", "proc", "4. Search for the next candidate time slot:\nMon-Fri 09:00-17:00 in order, block of\nconsecutive hours (Scheduler.candidateSlots)", X, ys[9], 760, 130)
+    node("n4", "proc", "4. Search for the next candidate time slot:\nMon-Fri 09:00-17:00 in order, block of\nconsecutive hours (Scheduler.candidateSlots)"
+         + ("\npreferred slots first: SC-02 +1, after the theory block SC-01 +2" if version >= 3 else ""), X, ys[9], 760, 150 if version >= 3 else 130)
     node("d3", "dec", "Slot\nfound?", X, ys[10], 300, 130)
     node("n10", "proc", "10. Record the session as unscheduled with\nproblem type (NO ROOM / CONSTRAINT) and reason\n(Timetable.addUnscheduled)", XL, ys[10], 620, 130)
     node("n5", "proc", "5. Search for the next suitable room:\nright type (HC-06), enough capacity (HC-05),\nsmallest room first (Scheduler.candidateRooms)", X, ys[11], 760, 130)
@@ -416,7 +523,8 @@ def flow_model(version):
     node("n6", "proc", "6. Check the hard constraints HC-01 ... HC-09\n(ConstraintChecker.checkAll)", X, ys[13], 760, 110)
     node("d5", "dec", "7. Conflict\ndetected?", X, ys[14], 320, 130)
     node("alt2", "proc", "8. Try alternative:\nnext room", XR1, ys[14], 320, 100)
-    node("n9", "proc", "9. Record the assignment (Session.assign,\nTimetable.addScheduled); check soft constraints\nSC-01 ... SC-04 and add warnings (checkSoftConstraints)", X, ys[15], 820, 130)
+    node("n9", "proc", "9. Record the assignment (Session.assign,\nTimetable.addScheduled); check soft constraints\n"
+         + ("SC-01, SC-02 and add [WARN] lines (SoftConstraintChecker.checkSession)" if version >= 3 else "SC-01 ... SC-04 and add warnings (checkSoftConstraints)"), X, ys[15], 820, 130)
     E = [
         ("start", "n1", "", []), ("n1", "d1", "", []),
         ("d1", "err", "no", []), ("err", "end2", "", []),
@@ -570,6 +678,7 @@ def build_flowchart(version):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for v in (1, 2):
+    versions = [int(a) for a in sys.argv[1:]] or [1, 2, 3]
+    for v in versions:
         build_class_diagram(v)
         build_flowchart(v)

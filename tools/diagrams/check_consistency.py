@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Compares the SDD v2 class diagram model (make_diagrams.class_model(2)) with the Java
-code in src/. Prints one line per class and exits with 1 if anything differs.
-Run from the repository root:  python3 tools/diagrams/check_consistency.py
+Compares a class diagram model (make_diagrams.class_model(version)) with the Java code in
+src/. Prints one line per class and exits with 1 if anything differs. The default version is
+the latest diagram (3 = SDD Final, with the GUI classes); `2` checks the SDD v2 diagram, which
+only matches the code of Code v1.
+Run from the repository root:  python3 tools/diagrams/check_consistency.py [version]
 """
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -52,7 +54,9 @@ def parse_diagram_entry(text):
     return ("const", None, body.strip(), None, None)
 
 def main():
-    rows, classes, edges = class_model(2)
+    version = int(sys.argv[1]) if len(sys.argv) > 1 else 3
+    rows, classes, edges = class_model(version)
+    print(f"Checking class diagram v{version} against src/")
     problems = 0
     for name, (stereo, attrs, methods) in classes.items():
         path = f"src/{name}.java"
