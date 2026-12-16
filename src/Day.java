@@ -12,6 +12,11 @@ public enum Day {
         return shortName;
     }
 
+    /** Full name with a capital letter, e.g. "Monday" (column titles of the weekly grid). */
+    public String getFullName() {
+        return name().charAt(0) + name().substring(1).toLowerCase();
+    }
+
     /** Converts text such as "Monday", "MON" or "mon" to a Day; returns null if unknown. */
     public static Day fromText(String text) {
         if (text == null) {

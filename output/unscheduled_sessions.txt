@@ -1,0 +1,11 @@
+=== UNSCHEDULED SESSIONS ===
+ # Session    Year   Hours Students  Problem type Reason
+ 1 SENG305-T  3      3     40        CONSTRAINT   Fixed time Fri 09:00-12:00 violates HC-07 Instructor availability: Dr. Sahin (I04) is unavailable on Fri 09:00-17:00
+ 2 SENG101-L  1      2     70        NO ROOM      HC-05: no laboratory with capacity >= 70
+ 3 SENG201-L  2      2     55        NO ROOM      HC-05: no laboratory with capacity >= 55
+
+-> Session(s) 2, 3 can be solved with a classroom request (option 7).
+-> Session(s) 1 must be resolved by the coordinator (option 6, change the request, the instructor's availability or the data).
+
+=== SOFT-CONSTRAINT WARNINGS ===
+  (none)

@@ -1,0 +1,9 @@
+# SC-01: the theory block is fixed on Friday afternoon, so the 2-hour laboratory block cannot follow it -> warning
+SENG101-T | FIXED_TIME | mandatory | Fri 13:00-16:00
+# SC-02: Dr. Demir prefers Monday/Tuesday mornings, but the course is fixed on Wednesday afternoon -> warning
+SENG102-T | FIXED_TIME | mandatory | Wed 13:00-15:00
+# SC-03: Year 1 then has SENG101-L Mon 11:00-13:00 and SENG103-T Mon 15:00-17:00 -> 2-hour gap -> warning
+SENG103-T | FIXED_TIME | mandatory | Mon 15:00-17:00
+# SC-01 switched off: the laboratory of SENG201 may precede the theory block (no warning expected)
+SENG201-L | LAB_BEFORE_THEORY | preferred | -
+SENG201-L | FIXED_TIME | mandatory | Mon 09:00-11:00

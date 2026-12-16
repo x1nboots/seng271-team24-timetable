@@ -29,9 +29,9 @@ out/
 # Official course templates (local reference only, not part of the submission)
 reference/
 
-# Generated files produced while running the application
-output/*.txt
-!output/.gitkeep
+# Generated files produced while running the application are committed as sample outputs
+# (Test Results template, Section 5): output/*.txt; the screenshots are not
+output/screenshots/
 
 # Editor and OS files
 .vscode/

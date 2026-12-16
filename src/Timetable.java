@@ -96,39 +96,50 @@ public class Timetable {
         return null;
     }
 
-    /** HC-01 helper: true if the instructor has no session overlapping the slot. */
-    public boolean isInstructorFree(String instructorId, TimeSlot slot) {
-        for (Session s : getSessionsForInstructor(instructorId)) {
-            if (s.getAssignedSlot().overlaps(slot)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** HC-02 helper: true if the room has no session overlapping the slot. */
-    public boolean isRoomFree(String roomId, TimeSlot slot) {
-        for (Session s : getSessionsForRoom(roomId)) {
-            if (s.getAssignedSlot().overlaps(slot)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** HC-03 helper: true if the year group has no session overlapping the slot. */
-    public boolean isYearGroupFree(int year, TimeSlot slot) {
-        for (Session s : getSessionsForYear(year)) {
-            if (s.getAssignedSlot().overlaps(slot)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /** Removes a session from the timetable (Section 3.9, "remove an assignment"). */
     public void remove(Session session) {
         scheduledSessions.remove(session);
         session.clearAssignment();
+    }
+
+    /** Finds an unscheduled session by its id (e.g. SENG201-L), or null. */
+    public UnscheduledSession findUnscheduled(String sessionId) {
+        for (UnscheduledSession u : unscheduledSessions) {
+            if (u.getSession().getId().equals(sessionId)) {
+                return u;
+            }
+        }
+        return null;
+    }
+
+    /** Takes a session out of the unscheduled list (when the coordinator places it by hand). */
+    public void removeUnscheduled(Session session) {
+        unscheduledSessions.removeIf(u -> u.getSession() == session);
+    }
+
+    /** The unscheduled sessions with a NO ROOM problem: the candidates for a classroom request (Screen 7). */
+    public List<UnscheduledSession> getNoRoomSessions() {
+        List<UnscheduledSession> result = new ArrayList<>();
+        for (UnscheduledSession u : unscheduledSessions) {
+            if (u.getProblemType() == ProblemType.NO_ROOM) {
+                result.add(u);
+            }
+        }
+        return result;
+    }
+
+    /** Every session the timetable knows, scheduled first, then unscheduled (for selection lists). */
+    public List<Session> getAllSessions() {
+        List<Session> result = new ArrayList<>(scheduledSessions);
+        for (UnscheduledSession u : unscheduledSessions) {
+            result.add(u.getSession());
+        }
+        return result;
+    }
+
+    /** Replaces the warning list (after a manual change all soft constraints are checked again). */
+    public void setWarnings(List<String> newWarnings) {
+        warnings.clear();
+        warnings.addAll(newWarnings);
     }
 }

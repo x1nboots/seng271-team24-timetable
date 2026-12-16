@@ -93,13 +93,11 @@ public class ConstraintChecker {
         if (instructor == null) {
             return null;    // the loader only accepts courses with an existing instructor
         }
-        for (TimeSlot busy : instructor.getUnavailableSlots()) {
-            if (busy.overlaps(slot)) {
-                return "HC-07 Instructor availability: " + instructor.getName() + " (" + instructor.getId()
-                        + ") is unavailable on " + busy;
-            }
+        if (instructor.isAvailable(slot)) {
+            return null;
         }
-        return null;
+        return "HC-07 Instructor availability: " + instructor.getName() + " (" + instructor.getId()
+                + ") is unavailable on " + overlapping(instructor.getUnavailableSlots(), slot);
     }
 
     /** HC-08: a session with a mandatory fixed-time request may only be placed exactly at that time. */
@@ -118,9 +116,17 @@ public class ConstraintChecker {
 
     /** HC-09: the room must be available in the slot. */
     public String checkRoomAvailability(Room room, TimeSlot slot) {
-        for (TimeSlot busy : room.getUnavailableSlots()) {
+        if (room.isAvailable(slot)) {
+            return null;
+        }
+        return "HC-09 Room availability: " + room.getId() + " is unavailable on " + overlapping(room.getUnavailableSlots(), slot);
+    }
+
+    /** The first of the unavailable periods that overlaps the slot (used for the HC-07 / HC-09 message). */
+    private static TimeSlot overlapping(List<TimeSlot> unavailable, TimeSlot slot) {
+        for (TimeSlot busy : unavailable) {
             if (busy.overlaps(slot)) {
-                return "HC-09 Room availability: " + room.getId() + " is unavailable on " + busy;
+                return busy;
             }
         }
         return null;

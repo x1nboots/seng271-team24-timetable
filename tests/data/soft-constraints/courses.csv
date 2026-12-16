@@ -1,0 +1,5 @@
+code,title,year,instructorId,theoryHours,labHours,students,roomType
+SENG101,Introduction to Software Engineering,1,I01,3,2,30,Laboratory
+SENG102,Discrete Mathematics,1,I02,2,0,30,Classroom
+SENG103,Physics for Engineers,1,I03,2,0,30,Classroom
+SENG201,Object-Oriented Programming,2,I03,2,2,30,Laboratory

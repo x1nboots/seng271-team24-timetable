@@ -1,0 +1,8 @@
+=== ALL SCHEDULED SESSIONS ===
+  SENG301-T  Software Architecture                 I03    Wed 13:00-16:00  A101
+  SENG101-T  Introduction to Software Engineering  I01    Mon 09:00-12:00  A101
+  SENG201-T  Object-Oriented Programming           I02    Mon 12:00-15:00  A101
+  SENG203-T  Data Structures                       I01    Tue 09:00-12:00  A102
+  SENG203-L  Data Structures                       I01    Mon 15:00-17:00  B202
+  SENG401-T  Software Project Management           I05    Mon 09:00-11:00  A102
+  SENG401-L  Software Project Management           I05    Mon 11:00-13:00  B202

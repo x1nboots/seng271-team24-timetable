@@ -1,0 +1,4 @@
+# id | name | unavailable periods | preferred periods
+I01 | Dr. Kaya  | - | -
+I02 | Dr. Demir | - | Mon 09:00-12:00; Tue 09:00-12:00
+I03 | Dr. Aksoy | - | -

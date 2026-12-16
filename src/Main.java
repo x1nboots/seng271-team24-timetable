@@ -5,7 +5,7 @@
 public class Main {
 
     public static void main(String[] args) {
-        System.out.println("Department Course Timetable Management System - Team 24 (Code v4)");
+        System.out.println("Department Course Timetable Management System - Team 24 (Code v6)");
         String dataFolder = args.length > 0 ? args[0] : "data";
         ConsoleMenu menu = new ConsoleMenu(dataFolder);
         menu.run();

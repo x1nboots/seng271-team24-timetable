@@ -9,14 +9,20 @@ import java.util.Map;
  * time (or reports them), step 2 places the remaining sessions with a first-fit search over
  * the time slots of the week and the suitable rooms (SDD Section 6). Nothing that has been
  * placed is ever moved again (no backtracking). One result line per session is printed
- * while the algorithm runs (FR-30).
+ * while the algorithm runs (FR-30); a soft-constraint violation adds a [WARN] line (FR-18).
  */
 public class Scheduler {
 
     private final ConstraintChecker checker;
+    private final SoftConstraintChecker softChecker;
 
     public Scheduler(ConstraintChecker checker) {
+        this(checker, new SoftConstraintChecker());
+    }
+
+    public Scheduler(ConstraintChecker checker, SoftConstraintChecker softChecker) {
         this.checker = checker;
+        this.softChecker = softChecker;
     }
 
     /** Builds a timetable for all courses in the data store. */
@@ -28,6 +34,7 @@ public class Scheduler {
         System.out.println("Step 2/2: Scheduling remaining sessions...");
         sortSessions(remaining);
         placeRemainingSessions(remaining, store, timetable);
+        checkGaps(timetable);
         return timetable;
     }
 
@@ -69,9 +76,9 @@ public class Scheduler {
                 if (violations.isEmpty()) {
                     session.assign(slot, room);
                     timetable.addScheduled(session);
-                    checkSoftConstraints(session, store, timetable);
                     System.out.println("  [OK]   " + session.getId() + " " + slot + " " + room.getId()
                             + "    (fixed by request)");
+                    checkSoftConstraints(session, store, timetable);
                     placed = true;
                     break;
                 }
@@ -141,18 +148,18 @@ public class Scheduler {
         Map<String, Integer> violationCount = new LinkedHashMap<>();   // "HC-03 Year-group conflict" -> how often
         Map<String, String> violationExample = new LinkedHashMap<>();  // same key -> first full message
         int attempts = 0;
-        for (TimeSlot slot : candidateSlots(session, store)) {
+        for (TimeSlot slot : candidateSlots(session, store, timetable)) {
             for (Room room : rooms) {
                 List<String> violations = checker.checkAll(session, slot, room, timetable, store);
                 if (violations.isEmpty()) {
                     session.assign(slot, room);
                     timetable.addScheduled(session);
-                    checkSoftConstraints(session, store, timetable);
                     String note = attempts == 0 ? "" : "    (after " + attempts + " rejected attempts)";
                     if (findSpecificRoomRequest(session, store) != null) {
                         note += "    (special request: must use " + room.getId() + ")";
                     }
                     System.out.println("  [OK]   " + session.getId() + " " + slot + " " + room.getId() + note);
+                    checkSoftConstraints(session, store, timetable);
                     return true;
                 }
                 attempts++;
@@ -180,36 +187,71 @@ public class Scheduler {
 
     /**
      * Flowchart step 5: every possible start of the block, Monday 09:00 first, then later hours
-     * and later days; only starts where the whole block ends by 17:00 are listed (HC-04). If the
-     * instructor has preferred periods, or the session has a preferred FIXED_TIME request, the
-     * slots that satisfy those preferences are moved to the front of the list (SC-02).
+     * and later days; only starts where the whole block ends by 17:00 are listed (HC-04). The
+     * soft constraints decide which of these starts are tried first: a slot gets points when it
+     * is the preferred fixed time of the session (SC-02, special request), when it lies after the
+     * already placed theory block of a laboratory block (SC-01) and when the instructor prefers it
+     * (SC-02); the list is sorted by these points, the week order is kept between equal slots.
      */
-    private List<TimeSlot> candidateSlots(Session session, DataStore store) {
-        List<TimeSlot> preferred = new ArrayList<>();
-        List<TimeSlot> others = new ArrayList<>();
+    private List<TimeSlot> candidateSlots(Session session, DataStore store, Timetable timetable) {
         Instructor instructor = store.getInstructor(session.getCourse().getInstructorId());
-        TimeSlot wish = null;                      // preferred (not mandatory) fixed time, if any
-        for (SpecialRequest r : store.getRequests()) {
-            if (r.getType() == RequestType.FIXED_TIME && !r.isMandatory() && r.appliesTo(session)) {
-                wish = r.getSlot();
-            }
-        }
+        TimeSlot wish = preferredTime(session, store);
+        TimeSlot theory = theoryBlockToFollow(session, store, timetable);
+        List<TimeSlot> slots = new ArrayList<>();
         for (Day day : Day.values()) {
             for (int start = TimeSlot.WORK_START; start + session.getLength() <= TimeSlot.WORK_END; start++) {
-                TimeSlot slot = new TimeSlot(day, start, session.getLength());
-                boolean likesIt = instructor == null || instructor.prefers(slot);
-                if (wish != null && (wish.getDay() != day || wish.getStartHour() != start)) {
-                    likesIt = false;
-                }
-                if (likesIt) {
-                    preferred.add(slot);
-                } else {
-                    others.add(slot);
-                }
+                slots.add(new TimeSlot(day, start, session.getLength()));
             }
         }
-        preferred.addAll(others);
-        return preferred;
+        // sort by points, highest first; the sort is stable, so equal points keep the week order
+        slots.sort((a, b) -> slotPoints(b, wish, theory, instructor) - slotPoints(a, wish, theory, instructor));
+        return slots;
+    }
+
+    /** Points of one slot: +4 preferred fixed time, +2 after the theory block (SC-01), +1 preferred period (SC-02). */
+    private int slotPoints(TimeSlot slot, TimeSlot wish, TimeSlot theory, Instructor instructor) {
+        int points = 0;
+        if (wish != null && wish.getDay() == slot.getDay() && wish.getStartHour() == slot.getStartHour()) {
+            points += 4;
+        }
+        if (theory != null && SoftConstraintChecker.startsAfter(slot, theory)) {
+            points += 2;
+        }
+        if (instructor != null && !instructor.getPreferredSlots().isEmpty() && instructor.prefers(slot)) {
+            points += 1;
+        }
+        return points;
+    }
+
+    /** The slot of a preferred (not mandatory) FIXED_TIME request for the session, or null. */
+    private TimeSlot preferredTime(Session session, DataStore store) {
+        for (SpecialRequest r : store.getRequests()) {
+            if (r.getType() == RequestType.FIXED_TIME && !r.isMandatory() && r.appliesTo(session)) {
+                return r.getSlot();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * SC-01 helper: the slot of the already placed theory block that this laboratory block should
+     * follow, or null (not a laboratory block, theory not placed yet, or LAB_BEFORE_THEORY requested).
+     */
+    private TimeSlot theoryBlockToFollow(Session session, DataStore store, Timetable timetable) {
+        if (session.getType() != SessionType.LABORATORY) {
+            return null;
+        }
+        for (SpecialRequest r : store.getRequests()) {
+            if (r.getType() == RequestType.LAB_BEFORE_THEORY && r.getCourseCode().equals(session.getCourse().getCode())) {
+                return null;
+            }
+        }
+        for (Session other : timetable.getScheduledSessions()) {
+            if (other.getCourse() == session.getCourse() && other.getType() == SessionType.THEORY) {
+                return other.getAssignedSlot();
+            }
+        }
+        return null;
     }
 
     /**
@@ -237,9 +279,37 @@ public class Scheduler {
         return rooms;
     }
 
-    /** SC-01 to SC-04: adds a warning to the timetable for every soft constraint the assignment violates. Planned for Code v5. */
+    /** SC-01, SC-02: adds a warning (and prints a [WARN] line) for every soft constraint the new assignment violates. */
     private void checkSoftConstraints(Session session, DataStore store, Timetable timetable) {
-        // planned for Code v5 (Code v4 only orders the candidate slots by the instructor's preferences)
+        for (String warning : softChecker.checkSession(session, store, timetable)) {
+            timetable.addWarning(warning);
+            System.out.println("  [WARN] " + warning);
+        }
+    }
+
+    /** SC-03: looks for gaps in every year group's days once all sessions are placed (flowchart element 11). */
+    private void checkGaps(Timetable timetable) {
+        for (String warning : softChecker.checkAllGaps(timetable)) {
+            timetable.addWarning(warning);
+            System.out.println("  [WARN] " + warning);
+        }
+    }
+
+    /**
+     * Suggested time for a classroom request (Screen 7, FR-33): the first candidate slot of the
+     * session at which the year group and the instructor are both free and available. Rooms are
+     * not considered, because the request asks for a room that does not exist yet. Null if none.
+     */
+    public TimeSlot suggestTime(Session session, DataStore store, Timetable timetable) {
+        for (TimeSlot slot : candidateSlots(session, store, timetable)) {
+            if (checker.checkInstructorConflict(session, slot, timetable) == null
+                    && checker.checkYearGroupConflict(session, slot, timetable) == null
+                    && checker.checkInstructorAvailability(session, slot, store) == null
+                    && checker.checkFixedTime(session, slot, store) == null) {
+                return slot;
+            }
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- helpers
